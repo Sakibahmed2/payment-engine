@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { envVars } from "./config/env";
 import { Server } from "http";
 import app from "./app";
+import { seedAdmin } from "./utils/seedAdmin";
 
 let server: Server;
 
@@ -19,4 +20,7 @@ const startServer = async () => {
   }
 };
 
-startServer();
+(async () => {
+  startServer();
+  seedAdmin();
+})();
