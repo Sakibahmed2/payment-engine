@@ -1,5 +1,4 @@
 import jwt, { SignOptions } from "jsonwebtoken";
-import { envVars } from "../config/env";
 
 export const generateToken = (payload: any) => {
   return jwt.sign(
@@ -12,7 +11,7 @@ export const generateToken = (payload: any) => {
 };
 
 export const verifyToken = (token: string) => {
-  const verifyToken = jwt.verify(token, envVars.JWT_SECRET);
+  const verifyToken = jwt.verify(token, process.env.JWT_SECRET as string);
 
   return verifyToken;
 };
