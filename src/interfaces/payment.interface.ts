@@ -1,0 +1,17 @@
+export type PaymentStatus = "pending" | "success" | "failed" | "cancelled";
+
+export interface IPayment {
+  transactionId: string;
+  projectId: string;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  gatewayData?: Record<string, any>;
+  validationData?: Record<string, any>;
+  paidAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+}

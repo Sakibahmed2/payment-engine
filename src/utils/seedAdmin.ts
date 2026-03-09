@@ -1,17 +1,10 @@
 import { Admin } from "../models/admin.model";
 import bcrypt from "bcryptjs";
 
-const adminCredentials = {
-  name: "Admin User",
-  email: "admin@gmail.com",
-  password: "12345678",
-};
-
 export const seedAdmin = async () => {
   try {
-    // Check if admin already exists
     const existingAdmin = await Admin.findOne({
-      email: adminCredentials.email,
+      email: process.env.ADMIN_EMAIL,
     });
 
     if (existingAdmin) {
@@ -19,20 +12,20 @@ export const seedAdmin = async () => {
       return;
     }
 
-    console.log("Trying to create admin");
+    const hashPassword = await bcrypt.hash(
+      process.env.ADMIN_PASSWORD as string,
+      12,
+    );
 
-    const hashPassword = await bcrypt.hash(adminCredentials.password, 10);
-
-    const adminPayload = {
-      name: adminCredentials.name,
-      email: adminCredentials.email,
+    await Admin.create({
+      name: process.env.ADMIN_NAME,
+      email: process.env.ADMIN_EMAIL,
       password: hashPassword,
-    };
+      role: "super_admin",
+    });
 
-    const admin = await Admin.create(adminPayload);
-
-    console.log("Admin created successfully: ", admin);
+    console.log("Default admin seeded successfully.");
   } catch (err) {
-    console.log("Error during seed admin: ", err);
+    console.error("Error during seed admin: ", err);
   }
 };

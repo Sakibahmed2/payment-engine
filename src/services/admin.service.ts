@@ -4,26 +4,25 @@ import bcrypt from "bcryptjs";
 import { generateToken } from "../utils/jwt";
 
 const loginAdmin = async (email: string, password: string) => {
-  const isAdminExist = await Admin.findOne({ email });
+  const admin = await Admin.findOne({ email }).select("+password");
 
-  if (!isAdminExist) {
-    throw new AppError(404, "Admin not found!");
+  if (!admin) {
+    throw new AppError(401, "Invalid email or password");
   }
 
-  const matchPassword = await bcrypt.compare(password, isAdminExist.password);
+  const isMatch = await bcrypt.compare(password, admin.password);
 
-  if (!matchPassword) {
-    throw new AppError(403, "Password is incorrect!");
+  if (!isMatch) {
+    throw new AppError(401, "Invalid email or password");
   }
 
-  const payload = {
-    userId: isAdminExist._id,
-    email: isAdminExist.email,
-  };
+  const token = generateToken({
+    userId: admin._id,
+    email: admin.email,
+    role: admin.role,
+  });
 
-  const token = generateToken(payload);
-
-  return token;
+  return { token };
 };
 
 export const AdminServices = {
