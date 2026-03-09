@@ -3,68 +3,29 @@ import { IProject } from "../interfaces/project.interface";
 
 const projectSchema = new Schema<IProject>(
   {
-    projectName: {
-      type: String,
-      required: true,
-    },
-    projectId: {
-      type: String,
-      required: true,
-      unique: true,
-    },
+    projectName: { type: String, required: true },
+    projectId: { type: String, required: true, unique: true },
 
-    clientKey: {
-      type: String,
-      required: true,
-      unique: true,
-    },
-    secretKey: {
-      type: String,
-      required: true,
-    },
+    clientKey: { type: String, required: true, unique: true, index: true },
+    secretKey: { type: String, required: true, select: false },
 
-    sslStoreId: {
-      type: String,
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "Admin",
       required: true,
     },
-    sslStorePass: {
-      type: String,
-      required: true,
-    },
-    sslPaymentApi: {
-      type: String,
-      required: true,
-    },
-    sslValidationApi: {
-      type: String,
-      required: true,
-    },
+    isActive: { type: Boolean, default: true },
 
-    successBackendUrl: {
-      type: String,
-      required: true,
-    },
-    failBackendUrl: {
-      type: String,
-      required: true,
-    },
-    cancelBackendUrl: {
-      type: String,
-      required: true,
-    },
+    // SSLCommerz credentials
+    sslStoreId: { type: String, required: true },
+    sslStorePass: { type: String, required: true },
+    sslPaymentApi: { type: String, required: true },
+    sslValidationApi: { type: String, required: true },
 
-    successFrontendUrl: {
-      type: String,
-      required: true,
-    },
-    failFrontendUrl: {
-      type: String,
-      required: true,
-    },
-    cancelFrontendUrl: {
-      type: String,
-      required: true,
-    },
+    // Frontend redirect URLs
+    successUrl: { type: String, required: true },
+    failUrl: { type: String, required: true },
+    cancelUrl: { type: String, required: true },
   },
   {
     timestamps: true,

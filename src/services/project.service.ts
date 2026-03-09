@@ -1,51 +1,66 @@
 import AppError from "../ErrorHalper/AppError";
 import { IProject } from "../interfaces/project.interface";
 import { Project } from "../models/project.model";
-import { generateClientKey } from "../utils/generateKeys";
+import {
+  generateClientKey,
+  generateSecretKey,
+  generateProjectId,
+  hashSecretKey,
+} from "../utils/generateKeys";
+import { Types } from "mongoose";
 
-const createProject = async (payload: Partial<IProject>) => {
-  // Check if project with the same name already exists
+const createProject = async (
+  payload: Partial<IProject>,
+  adminId: Types.ObjectId,
+) => {
   const existingProject = await Project.findOne({
     projectName: payload.projectName,
   });
 
   if (existingProject) {
-    throw new AppError(400, "Project with the same name already exists");
+    throw new AppError(409, "Project with the same name already exists");
   }
 
-  //   Generate unique client key, secret key, and project ID
   const clientKey = generateClientKey();
-  const secreteKey = generateClientKey();
-  const projectId = generateClientKey();
+  const rawSecretKey = generateSecretKey();
+  const projectId = generateProjectId();
 
   const project = await Project.create({
     ...payload,
     clientKey,
-    secretKey: secreteKey,
+    secretKey: hashSecretKey(rawSecretKey),
     projectId,
+    createdBy: adminId,
   });
 
-  return project;
+  // Return raw secretKey ONLY on creation (it's hashed in DB)
+  return {
+    projectName: project.projectName,
+    projectId: project.projectId,
+    clientKey: project.clientKey,
+    secretKey: rawSecretKey,
+  };
 };
 
-const getAllProjects = async (searchTerm: any) => {
-  const filter: any = {};
+const getAllProjects = async (
+  query: Record<string, string>,
+  adminId: Types.ObjectId,
+) => {
+  const filter: Record<string, any> = { createdBy: adminId };
 
-  if (searchTerm.projectId) {
-    filter["projectId"] = searchTerm.projectId;
+  if (query.projectId) {
+    filter.projectId = query.projectId;
   }
 
-  if (searchTerm.projectName) {
-    filter["projectName"] = searchTerm.projectName;
+  if (query.projectName) {
+    filter.projectName = { $regex: query.projectName, $options: "i" };
   }
 
-  const project = await Project.aggregate([
-    {
-      $match: filter,
-    },
-  ]);
+  const projects = await Project.find(filter).select(
+    "-secretKey -sslStorePass",
+  );
 
-  return project;
+  return projects;
 };
 
 export const ProjectServices = {

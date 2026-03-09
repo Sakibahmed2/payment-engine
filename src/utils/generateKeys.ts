@@ -1,20 +1,31 @@
-const randomPart = (length: number = 16) => {
-  return Math.random()
-    .toString(36)
-    .substring(2, 2 + length);
+import crypto from "crypto";
+
+const randomHex = (bytes: number): string => {
+  return crypto.randomBytes(bytes).toString("hex");
 };
 
-export const generateClientKey = () => {
-  const clientKey = `ck_${Date.now()}_${randomPart(8)}`;
-  return clientKey;
+export const generateClientKey = (): string => {
+  return `ck_${randomHex(16)}`;
 };
 
-export const generateSecretKey = () => {
-  const secretKey = `sk_${Date.now()}_${randomPart(16)}`;
-  return secretKey;
+export const generateSecretKey = (): string => {
+  return `sk_${randomHex(32)}`;
 };
 
-export const generateProjectId = () => {
-  const projectId = `p_id_${Date.now()}_${randomPart(8)}`;
-  return projectId;
+export const generateProjectId = (): string => {
+  return `proj_${randomHex(12)}`;
+};
+
+export const hashSecretKey = (raw: string): string => {
+  return crypto.createHash("sha256").update(raw).digest("hex");
+};
+
+export const verifySecretKey = (raw: string, hash: string): boolean => {
+  const rawHash = Buffer.from(
+    crypto.createHash("sha256").update(raw).digest("hex"),
+  );
+  const storedHash = Buffer.from(hash);
+
+  if (rawHash.length !== storedHash.length) return false;
+  return crypto.timingSafeEqual(rawHash, storedHash);
 };

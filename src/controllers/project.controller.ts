@@ -4,29 +4,24 @@ import { catchAsync } from "../utils/catchAsync";
 import { sendResponse } from "../utils/sendResponse";
 
 const createProject = catchAsync(async (req: Request, res: Response) => {
-  const payload = req.body;
+  const admin = (req as any).admin;
 
-  const result = await ProjectServices.createProject(payload);
-
-  const responseData = {
-    projectName: result.projectName,
-    projectId: result.projectId,
-    clientKey: result.clientKey,
-    secretKey: result.secretKey,
-  };
+  const result = await ProjectServices.createProject(req.body, admin.userId);
 
   sendResponse(res, {
-    statusCode: 200,
+    statusCode: 201,
     success: true,
-    message: "Project created successfully",
-    data: responseData,
+    message:
+      "Project created successfully. Save the secretKey — it will not be shown again.",
+    data: result,
   });
 });
 
 const getAllProject = catchAsync(async (req: Request, res: Response) => {
-  const searchTerm = req.query;
+  const admin = (req as any).admin;
+  const query = req.query as Record<string, string>;
 
-  const result = await ProjectServices.getAllProjects(searchTerm);
+  const result = await ProjectServices.getAllProjects(query, admin.userId);
 
   sendResponse(res, {
     statusCode: 200,

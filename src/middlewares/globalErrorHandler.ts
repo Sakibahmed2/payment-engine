@@ -1,5 +1,4 @@
 import { NextFunction, Request, Response } from "express";
-import { envVars } from "../config/env";
 import AppError from "../ErrorHalper/AppError";
 
 export const globalErrorHandler = (
@@ -8,21 +7,29 @@ export const globalErrorHandler = (
   res: Response,
   next: NextFunction,
 ) => {
-  let statusCode = 500;
-  let message = "Something went wrong!!";
+  let statusCode = err?.statusCode || 500;
+  let message = "Something went wrong!";
 
   if (err instanceof AppError) {
     statusCode = err.statusCode;
     message = err.message;
+  } else if (err?.name === "ZodError") {
+    statusCode = 400;
+    message = "Validation error";
+    const issues = err.issues || err.errors;
+    res.status(statusCode).json({
+      success: false,
+      message,
+      errors: issues,
+    });
+    return;
   } else if (err instanceof Error) {
-    statusCode = 500;
     message = err.message;
   }
 
   res.status(statusCode).json({
     success: false,
-    message: message,
-    err,
-    stack: undefined,
+    message,
+    stack: process.env.NODE_ENV === "development" ? err?.stack : undefined,
   });
 };

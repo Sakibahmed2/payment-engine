@@ -22,29 +22,13 @@ export const createProjectZodSchema = z.object({
     .trim()
     .url({ message: "SSL validation API must be a valid URL" }),
 
-  successBackendUrl: z
+  successUrl: z
     .string()
     .trim()
-    .url({ message: "Success backend URL must be a valid URL" }),
-  failBackendUrl: z
+    .url({ message: "Success URL must be a valid URL" }),
+  failUrl: z.string().trim().url({ message: "Fail URL must be a valid URL" }),
+  cancelUrl: z
     .string()
     .trim()
-    .url({ message: "Fail backend URL must be a valid URL" }),
-  cancelBackendUrl: z
-    .string()
-    .trim()
-    .url({ message: "Cancel backend URL must be a valid URL" }),
-
-  successFrontendUrl: z
-    .string()
-    .trim()
-    .url({ message: "Success frontend URL must be a valid URL" }),
-  failFrontendUrl: z
-    .string()
-    .trim()
-    .url({ message: "Fail frontend URL must be a valid URL" }),
-  cancelFrontendUrl: z
-    .string()
-    .trim()
-    .url({ message: "Cancel frontend URL must be a valid URL" }),
+    .url({ message: "Cancel URL must be a valid URL" }),
 });

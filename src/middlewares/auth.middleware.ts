@@ -3,24 +3,28 @@ import AppError from "../ErrorHalper/AppError";
 import { verifyToken } from "../utils/jwt";
 
 export const adminAuth = async (
-  req: any,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  const token = req.headers.authorization;
-
-  if (!token) {
-    throw new AppError(401, "Unauthorized! No token provided.");
-  }
-
   try {
-    const decodedToken = verifyToken(token);
+    const authHeader = req.headers.authorization;
 
-    req.admin = decodedToken;
+    if (!authHeader) {
+      throw new AppError(401, "Unauthorized! No token provided.");
+    }
+
+    // Support both "Bearer <token>" and raw token
+    const token = authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7)
+      : authHeader;
+
+    const decoded = verifyToken(token);
+    (req as any).admin = decoded;
 
     next();
-  } catch (err) {
-    console.log(err);
-    next(err);
+  } catch (err: any) {
+    if (err instanceof AppError) return next(err);
+    next(new AppError(401, "Unauthorized! Invalid or expired token."));
   }
 };
