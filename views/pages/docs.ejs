@@ -1,0 +1,201 @@
+<%- include('../layouts/header') %>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <i class="bi bi-credit-card-2-front-fill fs-4 me-2"></i>
+      <span class="fw-bold">PayEngine</span>
+    </a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-light btn-sm" href="/">Home</a>
+      <a class="btn btn-outline-light btn-sm" href="/login">Login</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-5">
+  <div class="row">
+    <!-- Sidebar Nav -->
+    <div class="col-lg-3 mb-4">
+      <div class="docs-sidebar sticky-top" style="top:80px;">
+        <h6 class="text-uppercase fw-bold text-muted mb-3">Documentation</h6>
+        <nav class="nav flex-column">
+          <a class="nav-link px-0" href="#introduction">Introduction</a>
+          <a class="nav-link px-0" href="#authentication">Authentication</a>
+          <a class="nav-link px-0" href="#create-payment">Create Payment</a>
+          <a class="nav-link px-0" href="#headers">Required Headers</a>
+          <a class="nav-link px-0" href="#request-example">Example Request</a>
+          <a class="nav-link px-0" href="#response-example">Example Response</a>
+          <a class="nav-link px-0" href="#payment-flow">Payment Flow</a>
+          <a class="nav-link px-0" href="#redirects">Redirect Flow</a>
+          <a class="nav-link px-0" href="#query-payments">Query Payments</a>
+          <a class="nav-link px-0" href="#security">Security</a>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="col-lg-9">
+      <h1 class="fw-bold mb-4">Payment Engine API Documentation</h1>
+
+      <!-- Introduction -->
+      <section id="introduction" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Introduction</h2>
+        <p>Payment Engine is a centralized payment gateway service that simplifies SSLCommerz integration. Instead of integrating SSLCommerz directly in each project, you create a project in Payment Engine and use our simple REST API to process payments.</p>
+        <div class="alert alert-info">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>Base URL:</strong> <code>https://your-domain.com/api/v1</code>
+        </div>
+      </section>
+
+      <!-- Authentication -->
+      <section id="authentication" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Authentication</h2>
+        <p>All payment API requests are authenticated using <strong>Client Key</strong> and <strong>Secret Key</strong> pair. These keys are generated when you create a project.</p>
+        <div class="table-responsive">
+          <table class="table table-bordered">
+            <thead class="table-light">
+              <tr><th>Header</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>x-client-key</code></td><td>Your project's public client key (e.g., <code>ck_abc123...</code>)</td></tr>
+              <tr><td><code>x-secret-key</code></td><td>Your project's secret key (e.g., <code>sk_xyz789...</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="alert alert-warning">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          <strong>Important:</strong> The secret key is shown <strong>only once</strong> when the project is created. Store it securely. It is hashed (SHA-256) in our database and cannot be recovered.
+        </div>
+      </section>
+
+      <!-- Create Payment -->
+      <section id="create-payment" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Create Payment</h2>
+        <p>Initiate a new payment by calling the create payment endpoint.</p>
+        <div class="card border-0 bg-light">
+          <div class="card-body">
+            <span class="badge bg-success me-2">POST</span>
+            <code>/api/v1/payment/create</code>
+          </div>
+        </div>
+        <h5 class="mt-4 fw-bold">Request Body</h5>
+        <div class="table-responsive">
+          <table class="table table-bordered">
+            <thead class="table-light">
+              <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>amount</code></td><td>number</td><td>Yes</td><td>Payment amount (positive number)</td></tr>
+              <tr><td><code>customerName</code></td><td>string</td><td>Yes</td><td>Customer's full name</td></tr>
+              <tr><td><code>customerEmail</code></td><td>string</td><td>Yes</td><td>Customer's email address</td></tr>
+              <tr><td><code>customerPhone</code></td><td>string</td><td>Yes</td><td>Customer's phone number</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Headers -->
+      <section id="headers" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Required Headers</h2>
+        <pre class="bg-dark text-light p-3 rounded"><code>Content-Type: application/json
+x-client-key: ck_your_client_key_here
+x-secret-key: sk_your_secret_key_here</code></pre>
+      </section>
+
+      <!-- Example Request -->
+      <section id="request-example" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Example Request</h2>
+        <pre class="bg-dark text-light p-3 rounded"><code>curl -X POST https://your-domain.com/api/v1/payment/create \
+  -H "Content-Type: application/json" \
+  -H "x-client-key: ck_a1b2c3d4e5f6g7h8i9j0" \
+  -H "x-secret-key: sk_k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6" \
+  -d '{
+    "amount": 500,
+    "customerName": "John Doe",
+    "customerEmail": "john@example.com",
+    "customerPhone": "01700000000"
+  }'</code></pre>
+      </section>
+
+      <!-- Example Response -->
+      <section id="response-example" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Example Response</h2>
+        <h5 class="fw-bold">Success (200)</h5>
+        <pre class="bg-dark text-light p-3 rounded"><code>{
+  "success": true,
+  "statusCode": 200,
+  "message": "Payment initiated successfully",
+  "data": {
+    "transactionId": "txn_1709912345_a1b2c3d4e5f6",
+    "gatewayUrl": "https://sandbox.sslcommerz.com/gwprocess/v4/gw.php?..."
+  }
+}</code></pre>
+        <p class="mt-2"><strong>Redirect the user to <code>gatewayUrl</code></strong> to complete the payment on SSLCommerz.</p>
+      </section>
+
+      <!-- Payment Flow -->
+      <section id="payment-flow" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Payment Flow</h2>
+        <div class="card border-0 bg-light p-4">
+          <ol class="mb-0">
+            <li class="mb-2">Your app calls <code>POST /api/v1/payment/create</code> with customer info.</li>
+            <li class="mb-2">Payment Engine initiates a transaction with SSLCommerz and returns a <code>gatewayUrl</code>.</li>
+            <li class="mb-2">Your app redirects the user to the <code>gatewayUrl</code>.</li>
+            <li class="mb-2">The user completes payment on SSLCommerz.</li>
+            <li class="mb-2">SSLCommerz sends a callback to Payment Engine's internal endpoints.</li>
+            <li class="mb-2">Payment Engine validates the transaction with SSLCommerz's validation API.</li>
+            <li class="mb-0">The user is redirected to your project's <strong>successUrl</strong>, <strong>failUrl</strong>, or <strong>cancelUrl</strong> with query params.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Redirects -->
+      <section id="redirects" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Redirect Flow</h2>
+        <p>After payment, the user is redirected to the URL configured in your project with query parameters:</p>
+        <h5 class="fw-bold mt-3">Success Redirect</h5>
+        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/success?transactionId=txn_xxx&status=success&amount=500</code></pre>
+        <h5 class="fw-bold mt-3">Fail Redirect</h5>
+        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/fail?transactionId=txn_xxx&status=failed</code></pre>
+        <h5 class="fw-bold mt-3">Cancel Redirect</h5>
+        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/cancel?transactionId=txn_xxx&status=cancelled</code></pre>
+      </section>
+
+      <!-- Query Payments -->
+      <section id="query-payments" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Query Payments</h2>
+
+        <h5 class="fw-bold mt-3"><span class="badge bg-primary me-2">GET</span> List Payments</h5>
+        <pre class="bg-dark text-light p-3 rounded"><code>GET /api/v1/payment/list
+Headers: x-client-key, x-secret-key</code></pre>
+
+        <h5 class="fw-bold mt-3"><span class="badge bg-primary me-2">GET</span> Get Payment Status</h5>
+        <pre class="bg-dark text-light p-3 rounded"><code>GET /api/v1/payment/status/:transactionId
+Headers: x-client-key, x-secret-key</code></pre>
+      </section>
+
+      <!-- Security -->
+      <section id="security" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Security Best Practices</h2>
+        <ul class="list-unstyled">
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Never expose your <strong>Secret Key</strong> in client-side code.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Always call the payment API from your <strong>backend server</strong>.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Verify payment status from your backend using <code>GET /api/v1/payment/status/:transactionId</code> before fulfilling orders.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Use HTTPS for all API communication.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Store your keys in environment variables, never in source code.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Rotate keys if you suspect a breach — create a new project and migrate.</li>
+        </ul>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<footer class="py-4 bg-dark text-white text-center">
+  <div class="container">
+    <p class="mb-0">&copy; <%= new Date().getFullYear() %> Payment Engine. All rights reserved.</p>
+  </div>
+</footer>
+
+<%- include('../layouts/footer') %>

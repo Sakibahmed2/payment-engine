@@ -1,0 +1,139 @@
+/* ── General ─────────────────────────────────────────────── */
+body {
+  font-family:
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background: #f5f7fa;
+}
+
+/* ── Landing Page ────────────────────────────────────────── */
+.landing-nav {
+  background: transparent !important;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+}
+
+.hero-section {
+  background: linear-gradient(135deg, #0d6efd 0%, #0a3d91 100%);
+  min-height: 100vh;
+  padding-top: 80px;
+}
+
+.login-page {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* ── Sidebar ─────────────────────────────────────────────── */
+.sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  transition: transform 0.3s;
+}
+
+.sidebar .nav-link {
+  border-radius: 8px;
+  margin-bottom: 2px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+
+.sidebar .nav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar .nav-link.active {
+  background: rgba(13, 110, 253, 0.7) !important;
+}
+
+/* ── Main content ────────────────────────────────────────── */
+.main-content {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* ── Cards ────────────────────────────────────────────────── */
+.stat-card {
+  border-radius: 12px;
+  transition: transform 0.15s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+
+.quick-link-card {
+  border-radius: 12px;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+.quick-link-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* ── Tables ───────────────────────────────────────────────── */
+.table th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+/* ── Docs page ────────────────────────────────────────────── */
+.docs-sidebar .nav-link {
+  font-size: 0.875rem;
+  color: #475569;
+  padding: 6px 0;
+}
+
+.docs-sidebar .nav-link:hover {
+  color: #0d6efd;
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 991.98px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.show {
+    transform: translateX(0);
+  }
+}
+
+/* ── Badge fixes ──────────────────────────────────────────── */
+.badge {
+  font-weight: 500;
+}
+
+/* ── Code blocks in docs ──────────────────────────────────── */
+pre code {
+  font-size: 0.85rem;
+}

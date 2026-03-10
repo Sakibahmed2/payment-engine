@@ -1,0 +1,307 @@
+<%- include('../layouts/header') %>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark landing-nav">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <i class="bi bi-credit-card-2-front-fill fs-4 me-2"></i>
+      <span class="fw-bold">PayEngine</span>
+    </a>
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#navbarNav"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item">
+          <a class="nav-link" href="#features">Features</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#how-it-works">How It Works</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#security">Security</a>
+        </li>
+        <li class="nav-item"><a class="nav-link" href="/docs">Docs</a></li>
+         <% if(isLoggedIn) { %>
+          <li class="nav-item">
+            <a class="nav-link" href="/dashboard">Dashboard</a>
+          </li>
+        <% } else { %>
+          <li class="nav-item">
+            <a class="nav-link" href="/login">Login</a>
+          </li>
+        <% } %>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero-section text-white d-flex align-items-center pb-5 pb-md-0">
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-md-6 text-center text-md-start mb-4 mb-md-0">
+        <h1 class="display-3 fw-bold mb-3">Payment Engine</h1>
+        <p class="lead mb-4" style="max-width: 680px">
+          A powerful, developer‑friendly payment gateway service. Accept
+          payments through SSLCommerz with a simple REST API. Build once,
+          integrate everywhere.
+        </p>
+        <div
+          class="d-flex justify-content-center justify-content-md-start gap-3 flex-wrap"
+        >
+          <a href="/docs" class="btn btn-light btn-lg px-4"
+            ><i class="bi bi-book me-1"></i> Read Docs</a
+          >
+          <a href="/login" class="btn btn-outline-light btn-lg px-4"
+            ><i class="bi bi-box-arrow-in-right me-1"></i> Admin Panel</a
+          >
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div
+          class="card bg text-dark border-0 shadow-sm rounded-3"
+          style="background-color: rgba(0, 0, 0, 0.252)"
+        >
+          <div class="card-body">
+            <h6 class="card-title text-white">API response example</h6>
+            <pre
+              class="mb-0 bg-dark text-white p-3 rounded-2"
+              style="overflow: auto"
+            >
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Payment initiated successfully",
+  "data": {
+    "transactionId": "txn_1709912345_a1b2c3d4e5f6",
+    "gatewayUrl": "https://sandbox.sslcommerz.com/gwprocess/v4/gw.php?..."
+  }
+}
+            </pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section id="features" class="py-5">
+  <div class="container">
+    <h2 class="text-center fw-bold mb-2">Features</h2>
+    <p class="text-center text-muted mb-5">
+      Everything you need to accept payments
+    </p>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm text-center p-4">
+          <i class="bi bi-lightning-charge-fill fs-1 text-primary mb-3"></i>
+          <h5 class="fw-bold">Simple REST API</h5>
+          <p class="text-muted">
+            Integrate payments with a single API call. We handle the complexity
+            so you don't have to.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm text-center p-4">
+          <i class="bi bi-layers-fill fs-1 text-primary mb-3"></i>
+          <h5 class="fw-bold">Multi‑Project Support</h5>
+          <p class="text-muted">
+            Create and manage multiple projects, each with their own API keys
+            and SSLCommerz credentials.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm text-center p-4">
+          <i class="bi bi-shield-lock-fill fs-1 text-primary mb-3"></i>
+          <h5 class="fw-bold">Enterprise Security</h5>
+          <p class="text-muted">
+            SHA‑256 hashed API keys, timing‑safe comparisons, and validated
+            callbacks for every transaction.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm text-center p-4">
+          <i class="bi bi-arrow-repeat fs-1 text-primary mb-3"></i>
+          <h5 class="fw-bold">Auto Callbacks</h5>
+          <p class="text-muted">
+            Automatic success, fail, and cancel redirects handled transparently
+            for your end users.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm text-center p-4">
+          <i class="bi bi-graph-up-arrow fs-1 text-primary mb-3"></i>
+          <h5 class="fw-bold">Transaction Dashboard</h5>
+          <p class="text-muted">
+            Monitor payments, view statuses, and track revenue across all
+            projects in real time.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm text-center p-4">
+          <i class="bi bi-people-fill fs-1 text-primary mb-3"></i>
+          <h5 class="fw-bold">Role‑Based Access</h5>
+          <p class="text-muted">
+            Super admins and admins with granular permissions to manage your
+            payment infrastructure.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section id="how-it-works" class="py-5 bg-light">
+  <div class="container">
+    <h2 class="text-center fw-bold mb-2">How It Works</h2>
+    <p class="text-center text-muted mb-5">
+      Three simple steps to accept payments
+    </p>
+    <div class="row g-4">
+      <div class="col-md-4 text-center">
+        <div
+          class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+          style="width: 64px; height: 64px"
+        >
+          <span class="fs-3 fw-bold">1</span>
+        </div>
+        <h5 class="fw-bold">Create a Project</h5>
+        <p class="text-muted">
+          Set up a project with your SSLCommerz credentials and callback URLs.
+          You'll get a unique Client Key and Secret Key.
+        </p>
+      </div>
+      <div class="col-md-4 text-center">
+        <div
+          class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+          style="width: 64px; height: 64px"
+        >
+          <span class="fs-3 fw-bold">2</span>
+        </div>
+        <h5 class="fw-bold">Call the Payment API</h5>
+        <p class="text-muted">
+          Send a POST request to <code>/api/v1/payment/create</code> with amount
+          and customer info. We return a gateway URL.
+        </p>
+      </div>
+      <div class="col-md-4 text-center">
+        <div
+          class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+          style="width: 64px; height: 64px"
+        >
+          <span class="fs-3 fw-bold">3</span>
+        </div>
+        <h5 class="fw-bold">User Pays &amp; Redirects</h5>
+        <p class="text-muted">
+          Redirect the user to the gateway URL. After payment, they're sent back
+          to your success/fail/cancel URL.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Security -->
+<section id="security" class="py-5">
+  <div class="container">
+    <h2 class="text-center fw-bold mb-2">Security</h2>
+    <p class="text-center text-muted mb-5">
+      Built with security at every layer
+    </p>
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="list-group">
+          <div
+            class="list-group-item border-0 d-flex align-items-start gap-3 py-3"
+          >
+            <i class="bi bi-check-circle-fill text-success fs-4 mt-1"></i>
+            <div>
+              <h6 class="fw-bold mb-1">SHA‑256 Hashed Secret Keys</h6>
+              <p class="text-muted mb-0">
+                Secret keys are hashed before storage. Raw keys are shown only
+                once during project creation.
+              </p>
+            </div>
+          </div>
+          <div
+            class="list-group-item border-0 d-flex align-items-start gap-3 py-3"
+          >
+            <i class="bi bi-check-circle-fill text-success fs-4 mt-1"></i>
+            <div>
+              <h6 class="fw-bold mb-1">Timing‑Safe Comparisons</h6>
+              <p class="text-muted mb-0">
+                All key verifications use <code>crypto.timingSafeEqual</code> to
+                prevent timing attacks.
+              </p>
+            </div>
+          </div>
+          <div
+            class="list-group-item border-0 d-flex align-items-start gap-3 py-3"
+          >
+            <i class="bi bi-check-circle-fill text-success fs-4 mt-1"></i>
+            <div>
+              <h6 class="fw-bold mb-1">Validated Gateway Callbacks</h6>
+              <p class="text-muted mb-0">
+                Every SSLCommerz callback is validated against the gateway's
+                validation API before updating payment status.
+              </p>
+            </div>
+          </div>
+          <div
+            class="list-group-item border-0 d-flex align-items-start gap-3 py-3"
+          >
+            <i class="bi bi-check-circle-fill text-success fs-4 mt-1"></i>
+            <div>
+              <h6 class="fw-bold mb-1">Idempotent Status Updates</h6>
+              <p class="text-muted mb-0">
+                Duplicate callbacks won't corrupt data — only pending
+                transactions can be updated.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="py-5 bg-primary text-white text-center">
+  <div class="container">
+    <h2 class="fw-bold mb-3">Ready to accept payments?</h2>
+    <p class="lead mb-4">
+      Get started with PayEngine in minutes. Read our documentation and
+      integrate effortlessly.
+    </p>
+    <div class="d-flex justify-content-center gap-3">
+      <a href="/docs" class="btn btn-light btn-lg px-4">View Documentation</a>
+      <a href="/login" class="btn btn-outline-light btn-lg px-4">Admin Login</a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="py-4 bg-dark text-white text-center">
+  <div class="container">
+    <p class="mb-0">
+      &copy; <%= new Date().getFullYear() %> Payment Engine. All rights
+      reserved.
+    </p>
+  </div>
+</footer>
+
+<%- include('../layouts/footer') %>

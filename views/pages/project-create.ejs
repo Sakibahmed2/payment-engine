@@ -1,0 +1,111 @@
+<%- include('../layouts/header') %>
+
+<div class="d-flex">
+  <%- include('../layouts/sidebar') %>
+
+  <div class="main-content flex-grow-1">
+    <div class="top-bar d-flex justify-content-between align-items-center px-4 py-3 bg-white border-bottom">
+      <div>
+        <h5 class="mb-0 fw-bold">Create Project</h5>
+        <small class="text-muted">Set up a new project with SSLCommerz credentials</small>
+      </div>
+      <a href="/projects" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    </div>
+
+    <div class="p-4">
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <% if (error) { %>
+          <div class="alert alert-danger">
+            <i class="bi bi-exclamation-circle me-1"></i> <%= error %>
+          </div>
+          <% } %>
+
+          <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+              <form method="POST" action="/projects/create">
+                <!-- Project Info -->
+                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-folder me-1"></i> Project Information</h6>
+                <div class="mb-3">
+                  <label for="projectName" class="form-label small fw-semibold">Project Name *</label>
+                  <input type="text" class="form-control" id="projectName" name="projectName"
+                    value="<%= typeof formData !== 'undefined' && formData.projectName ? formData.projectName : '' %>"
+                    placeholder="My eCommerce App" required>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- SSLCommerz -->
+                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-shield-lock me-1"></i> SSLCommerz Credentials</h6>
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label for="sslStoreId" class="form-label small fw-semibold">Store ID *</label>
+                    <input type="text" class="form-control" id="sslStoreId" name="sslStoreId"
+                      value="<%= typeof formData !== 'undefined' && formData.sslStoreId ? formData.sslStoreId : '' %>"
+                      placeholder="your_store_id" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="sslStorePass" class="form-label small fw-semibold">Store Password *</label>
+                    <input type="text" class="form-control" id="sslStorePass" name="sslStorePass"
+                      value="<%= typeof formData !== 'undefined' && formData.sslStorePass ? formData.sslStorePass : '' %>"
+                      placeholder="your_store_password" required>
+                  </div>
+                </div>
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label for="sslPaymentApi" class="form-label small fw-semibold">Payment API URL *</label>
+                    <input type="url" class="form-control" id="sslPaymentApi" name="sslPaymentApi"
+                      value="<%= typeof formData !== 'undefined' && formData.sslPaymentApi ? formData.sslPaymentApi : '' %>"
+                      placeholder="https://sandbox.sslcommerz.com/gwprocess/v4/api.php" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="sslValidationApi" class="form-label small fw-semibold">Validation API URL *</label>
+                    <input type="url" class="form-control" id="sslValidationApi" name="sslValidationApi"
+                      value="<%= typeof formData !== 'undefined' && formData.sslValidationApi ? formData.sslValidationApi : '' %>"
+                      placeholder="https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php" required>
+                  </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Redirect URLs -->
+                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-link-45deg me-1"></i> Redirect URLs</h6>
+                <div class="mb-3">
+                  <label for="successUrl" class="form-label small fw-semibold">Success URL *</label>
+                  <input type="url" class="form-control" id="successUrl" name="successUrl"
+                    value="<%= typeof formData !== 'undefined' && formData.successUrl ? formData.successUrl : '' %>"
+                    placeholder="https://yourapp.com/payment/success" required>
+                </div>
+                <div class="mb-3">
+                  <label for="failUrl" class="form-label small fw-semibold">Fail URL *</label>
+                  <input type="url" class="form-control" id="failUrl" name="failUrl"
+                    value="<%= typeof formData !== 'undefined' && formData.failUrl ? formData.failUrl : '' %>"
+                    placeholder="https://yourapp.com/payment/fail" required>
+                </div>
+                <div class="mb-3">
+                  <label for="cancelUrl" class="form-label small fw-semibold">Cancel URL *</label>
+                  <input type="url" class="form-control" id="cancelUrl" name="cancelUrl"
+                    value="<%= typeof formData !== 'undefined' && formData.cancelUrl ? formData.cancelUrl : '' %>"
+                    placeholder="https://yourapp.com/payment/cancel" required>
+                </div>
+
+                <div class="alert alert-info small">
+                  <i class="bi bi-info-circle me-1"></i>
+                  <strong>Client Key</strong> and <strong>Secret Key</strong> will be auto-generated. The Secret Key is shown only once after creation.
+                </div>
+
+                <div class="d-grid">
+                  <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i> Create Project
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../layouts/footer') %>

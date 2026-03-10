@@ -1,0 +1,48 @@
+<nav class="sidebar d-flex flex-column flex-shrink-0 p-3 text-white" id="sidebar">
+  <a href="/" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-white text-decoration-none">
+    <i class="bi bi-credit-card-2-front-fill fs-4 me-2"></i>
+    <span class="fs-5 fw-semibold">PayEngine</span>
+  </a>
+  <hr>
+  <ul class="nav nav-pills flex-column mb-auto">
+    <li class="nav-item">
+      <a href="/dashboard" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'Dashboard' ? 'active' : '' %>">
+        <i class="bi bi-speedometer2 me-2"></i> Dashboard
+      </a>
+    </li>
+    <li>
+      <a href="/projects" class="nav-link text-white <%= typeof title !== 'undefined' && (title === 'Projects' || title === 'Create Project') ? 'active' : '' %>">
+        <i class="bi bi-folder me-2"></i> Projects
+      </a>
+    </li>
+    <li>
+      <a href="/payments" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'Payments' ? 'active' : '' %>">
+        <i class="bi bi-cash-stack me-2"></i> Payments
+      </a>
+    </li>
+    <% if (typeof admin !== 'undefined' && admin && admin.role === 'super_admin') { %>
+    <li>
+      <a href="/admins" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'Admin Management' ? 'active' : '' %>">
+        <i class="bi bi-people me-2"></i> Admins
+      </a>
+    </li>
+    <% } %>
+    <li>
+      <a href="/docs" class="nav-link text-white">
+        <i class="bi bi-book me-2"></i> Docs
+      </a>
+    </li>
+  </ul>
+  <hr>
+  <div class="dropdown">
+    <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" data-bs-toggle="dropdown">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong><%= typeof admin !== 'undefined' && admin ? admin.name : '' %></strong>
+    </a>
+    <ul class="dropdown-menu dropdown-menu-dark text-small shadow">
+      <li><span class="dropdown-item-text small text-muted"><%= typeof admin !== 'undefined' && admin ? admin.role : '' %></span></li>
+      <li><hr class="dropdown-divider"></li>
+      <li><a class="dropdown-item" href="/logout"><i class="bi bi-box-arrow-right me-1"></i> Sign out</a></li>
+    </ul>
+  </div>
+</nav>

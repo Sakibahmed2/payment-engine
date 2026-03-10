@@ -1,0 +1,235 @@
+<%- include('../layouts/header') %>
+
+<div class="d-flex">
+  <%- include('../layouts/sidebar') %>
+
+  <div class="main-content flex-grow-1">
+    <div class="top-bar d-flex justify-content-between align-items-center px-4 py-3 bg-white border-bottom">
+      <div>
+        <h5 class="mb-0 fw-bold"><%= project.projectName %></h5>
+        <small class="text-muted"><%= project.projectId %></small>
+      </div>
+      <div class="d-flex gap-2">
+        <form method="POST" action="/projects/<%= project._id %>/toggle" class="d-inline">
+          <button type="submit" class="btn btn-sm <%= project.isActive ? 'btn-outline-warning' : 'btn-outline-success' %>">
+            <i class="bi bi-<%= project.isActive ? 'pause' : 'play' %>-fill me-1"></i>
+            <%= project.isActive ? 'Disable' : 'Enable' %>
+          </button>
+        </form>
+        <form method="POST" action="/projects/<%= project._id %>/delete" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this project? This cannot be undone.')">
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i> Delete</button>
+        </form>
+        <a href="/projects" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+      </div>
+    </div>
+
+    <div class="p-4">
+      <!-- Project Info Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-info-circle me-1"></i> Project Info</h6>
+            </div>
+            <div class="card-body">
+              <table class="table table-borderless mb-0">
+                <tr>
+                  <td class="text-muted fw-semibold" style="width:140px">Project Name</td>
+                  <td class="fw-semibold"><%= project.projectName %></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Project ID</td>
+                  <td><code><%= project.projectId %></code></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Status</td>
+                  <td>
+                    <% if (project.isActive) { %>
+                      <span class="badge bg-success">Active</span>
+                    <% } else { %>
+                      <span class="badge bg-secondary">Inactive</span>
+                    <% } %>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Created</td>
+                  <td><%= new Date(project.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' }) %></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-key me-1"></i> API Keys</h6>
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-muted">Client Key</label>
+                <div class="input-group">
+                  <input type="text" class="form-control font-monospace small" value="<%= project.clientKey %>" readonly id="ck-field">
+                  <button class="btn btn-outline-primary btn-sm" onclick="copyField('ck-field')"><i class="bi bi-clipboard"></i></button>
+                </div>
+              </div>
+              <div>
+                <label class="form-label small fw-semibold text-muted">Secret Key</label>
+                <div class="input-group">
+                  <input type="text" class="form-control font-monospace small bg-light" value="••••••••••••••••" readonly disabled>
+                </div>
+                <small class="text-muted">Secret key was shown only during project creation</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SSL + URLs -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-shield-lock me-1"></i> SSLCommerz Config</h6>
+            </div>
+            <div class="card-body">
+              <table class="table table-borderless mb-0">
+                <tr>
+                  <td class="text-muted fw-semibold" style="width:140px">Store ID</td>
+                  <td><code><%= project.sslStoreId %></code></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Store Password</td>
+                  <td><code>••••••••</code></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Payment API</td>
+                  <td class="text-break"><small><%= project.sslPaymentApi %></small></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Validation API</td>
+                  <td class="text-break"><small><%= project.sslValidationApi %></small></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-link-45deg me-1"></i> Redirect URLs</h6>
+            </div>
+            <div class="card-body">
+              <table class="table table-borderless mb-0">
+                <tr>
+                  <td class="text-muted fw-semibold" style="width:100px">Success</td>
+                  <td class="text-break"><small><%= project.successUrl %></small></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Fail</td>
+                  <td class="text-break"><small><%= project.failUrl %></small></td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Cancel</td>
+                  <td class="text-break"><small><%= project.cancelUrl %></small></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment stats -->
+      <div class="row g-3 mb-4">
+        <% 
+          let successCount = 0, failedCount = 0, pendingCount = 0, cancelledCount = 0;
+          let successTotal = 0;
+          stats.forEach(function(s) {
+            if (s._id === 'success') { successCount = s.count; successTotal = s.total; }
+            else if (s._id === 'failed') { failedCount = s.count; }
+            else if (s._id === 'pending') { pendingCount = s.count; }
+            else if (s._id === 'cancelled') { cancelledCount = s.count; }
+          });
+        %>
+        <div class="col-sm-6 col-lg-3">
+          <div class="card border-0 shadow-sm text-center p-3">
+            <div class="text-success fs-4 fw-bold"><%= successCount %></div>
+            <div class="small text-muted">Successful</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="card border-0 shadow-sm text-center p-3">
+            <div class="text-warning fs-4 fw-bold"><%= pendingCount %></div>
+            <div class="small text-muted">Pending</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="card border-0 shadow-sm text-center p-3">
+            <div class="text-danger fs-4 fw-bold"><%= failedCount %></div>
+            <div class="small text-muted">Failed</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="card border-0 shadow-sm text-center p-3">
+            <div class="text-primary fs-4 fw-bold">BDT <%= successTotal.toLocaleString() %></div>
+            <div class="small text-muted">Revenue</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payments Table -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom">
+          <h6 class="mb-0 fw-bold">Recent Transactions</h6>
+        </div>
+        <div class="card-body p-0">
+          <% if (payments.length === 0) { %>
+          <div class="p-4 text-center text-muted">
+            <i class="bi bi-inbox fs-1 mb-2 d-block"></i> No transactions yet for this project
+          </div>
+          <% } else { %>
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Transaction ID</th>
+                  <th>Customer</th>
+                  <th>Email</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% payments.forEach(function(p) { %>
+                <tr>
+                  <td><code class="small"><%= p.transactionId %></code></td>
+                  <td><%= p.customerName %></td>
+                  <td class="small"><%= p.customerEmail %></td>
+                  <td class="fw-semibold"><%= p.currency %> <%= p.amount.toLocaleString() %></td>
+                  <td>
+                    <% if (p.status === 'success') { %>
+                      <span class="badge bg-success">Success</span>
+                    <% } else if (p.status === 'pending') { %>
+                      <span class="badge bg-warning text-dark">Pending</span>
+                    <% } else if (p.status === 'failed') { %>
+                      <span class="badge bg-danger">Failed</span>
+                    <% } else { %>
+                      <span class="badge bg-secondary">Cancelled</span>
+                    <% } %>
+                  </td>
+                  <td class="small text-muted"><%= new Date(p.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) %></td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../layouts/footer') %>
