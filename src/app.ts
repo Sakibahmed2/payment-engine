@@ -1,8 +1,7 @@
 import express from "express";
 import path from "path";
 import cors from "cors";
-import session from "express-session";
-import MongoStore from "connect-mongo";
+import cookieSession from "cookie-session";
 import { AdminRoutes } from "./routes/admin.route";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler";
 import { ProjectRoute } from "./routes/project.route";
@@ -29,24 +28,19 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 
-// Session
+// Session using cookie-based storage (no MongoDB)
 app.use(
-  session({
-    secret:
+  cookieSession({
+    name: "session",
+    keys: [
       process.env.SESSION_SECRET ||
-      process.env.JWT_SECRET ||
-      "payment-engine-session-secret",
-    resave: false,
-    saveUninitialized: false,
-    store: MongoStore.create({
-      mongoUrl: process.env.DB_URL as string,
-      collectionName: "sessions",
-    }),
-    cookie: {
-      maxAge: 1000 * 60 * 60 * 24, // 1 day
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-    },
+        process.env.JWT_SECRET ||
+        "payment-engine-session-secret",
+    ],
+    maxAge: 24 * 60 * 60 * 1000, // 1 day (ms)
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
   }),
 );
 

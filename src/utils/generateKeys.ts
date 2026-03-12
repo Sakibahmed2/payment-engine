@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import bcrypt from "bcryptjs";
 
 const randomHex = (bytes: number): string => {
   return crypto.randomBytes(bytes).toString("hex");
@@ -16,16 +17,15 @@ export const generateProjectId = (): string => {
   return `proj_${randomHex(12)}`;
 };
 
-export const hashSecretKey = (raw: string): string => {
-  return crypto.createHash("sha256").update(raw).digest("hex");
+export const hashSecretKey = (secretKey: string): string => {
+  const hashedKey = bcrypt.hashSync(secretKey, 12);
+  return hashedKey;
 };
 
-export const verifySecretKey = (raw: string, hash: string): boolean => {
-  const rawHash = Buffer.from(
-    crypto.createHash("sha256").update(raw).digest("hex"),
-  );
-  const storedHash = Buffer.from(hash);
-
-  if (rawHash.length !== storedHash.length) return false;
-  return crypto.timingSafeEqual(rawHash, storedHash);
+export const verifySecretKey = (
+  secretKey: string,
+  hashedKey: string,
+): boolean => {
+  const verifiedKey = bcrypt.compareSync(secretKey, hashedKey);
+  return verifiedKey;
 };

@@ -23,9 +23,10 @@ export const projectAuth = async (
       throw new AppError(401, "Invalid credentials or inactive project");
     }
 
-    // Timing-safe comparison of hashed secret keys
-    if (!verifySecretKey(secretKey, project.secretKey)) {
-      throw new AppError(401, "Invalid client key or secret key");
+    // Verify secretKey using bcrypt
+    const isValidSecret = verifySecretKey(secretKey, project.secretKey);
+    if (!isValidSecret) {
+      throw new AppError(401, "Invalid credentials");
     }
 
     (req as any).project = project;
