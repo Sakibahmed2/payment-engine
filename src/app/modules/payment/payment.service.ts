@@ -1,0 +1,401 @@
+import AppError from "../../ErrorHalper/AppError";
+import { Transaction } from "../transaction/transaction.model";
+import { Project } from "../project/project.model";
+import { IProject } from "../project/project.interface";
+import { CreatePaymentInput } from "./payment.validation";
+import { generateTransactionId } from "../../utils/payment.utils";
+import { GatewayFactory } from "../gateway/gateway.factory";
+import { GatewayName } from "../transaction/transaction.interface";
+
+// Remove verbose fields from gateway responses before persisting
+const sanitizeGatewayData = (raw: any) => {
+  if (!raw || typeof raw !== "object") return raw;
+  const copy: Record<string, any> = { ...raw };
+  if (copy.desc) delete copy.desc;
+  if (copy.storeLogo) delete copy.storeLogo;
+  if (copy.storeBanner) delete copy.storeBanner;
+  return copy;
+};
+
+const createPayment = async (input: CreatePaymentInput, project: IProject) => {
+  const gatewayName = (input.gateway ??
+    project.defaultGateway ??
+    "sslcommerz") as GatewayName;
+  const transactionId = input.transactionId ?? generateTransactionId();
+  const baseUrl = process.env.SERVER_URL;
+
+  if (!baseUrl) {
+    throw new AppError(500, "SERVER_URL is not configured");
+  }
+
+  const gateway = GatewayFactory.getGateway(gatewayName, project);
+
+  // Create pending transaction first (idempotency guard on unique transactionId)
+  await Transaction.create({
+    transactionId,
+    projectId: project.projectId,
+    gateway: gatewayName,
+    amount: input.amount,
+    currency: input.currency ?? "BDT",
+    status: "pending",
+    customerName: input.customerName,
+    customerEmail: input.customerEmail,
+    customerPhone: input.customerPhone,
+  });
+
+  let init: any;
+
+  if (gatewayName === "sslcommerz") {
+    init = await gateway.createPayment({
+      amount: input.amount,
+      transactionId,
+      // Backend callbacks auto-generated
+      successUrl: `${baseUrl}/api/v1/payment/success`,
+      failUrl: `${baseUrl}/api/v1/payment/fail`,
+      cancelUrl: `${baseUrl}/api/v1/payment/cancel`,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      customerPhone: input.customerPhone,
+    });
+  } else if (gatewayName === "bkash") {
+    init = await gateway.createPayment({
+      amount: input.amount,
+      currency: (input.currency ?? "BDT").toUpperCase(),
+      transactionId,
+    });
+  } else if (gatewayName === "stripe") {
+    init = await gateway.createPayment({
+      amount: input.amount,
+      currency: (input.currency ?? "BDT").toUpperCase(),
+      transactionId,
+      projectId: project.projectId,
+      successUrl: `${project.successUrl}?transactionId=${transactionId}`,
+      cancelUrl: `${project.cancelUrl}?transactionId=${transactionId}`,
+    });
+  }
+
+  if (!init?.success) {
+    throw new AppError(500, "Payment initialization failed");
+  }
+
+  const sanitizedGateway = sanitizeGatewayData(init.data);
+
+  await Transaction.updateOne(
+    { transactionId, status: "pending" },
+    { paymentData: sanitizedGateway },
+  );
+
+  return {
+    transactionId,
+    gatewayUrl: init.gatewayUrl,
+  };
+};
+
+// sslcommerz callback handlers
+const handleSuccess = async (
+  body: Record<string, string>,
+): Promise<{ redirectUrl: string }> => {
+  const { tran_id, val_id } = body;
+
+  if (!tran_id || !val_id) {
+    throw new AppError(400, "Missing required payment parameters");
+  }
+
+  const payment = await Transaction.findOne({ transactionId: tran_id });
+  if (!payment) throw new AppError(404, "Transaction not found");
+
+  if (payment.gateway !== "sslcommerz") {
+    throw new AppError(400, "Transaction is not an SSLCommerz payment");
+  }
+
+  const project = await Project.findOne({
+    projectId: payment.projectId,
+  }).select("+gateways.sslcommerz.storePass");
+  if (!project) throw new AppError(404, "Project not found");
+
+  // Idempotent — already finalised, just redirect
+  if (payment.status !== "pending") {
+    const url =
+      payment.status === "success" ? project.successUrl : project.failUrl;
+    return {
+      redirectUrl: `${url}?transactionId=${tran_id}&status=${payment.status}`,
+    };
+  }
+
+  // Validate the transaction with SSLCommerz
+  const ssl = project.gateways?.sslcommerz;
+  if (!ssl?.enabled || !ssl.storeId || !ssl.storePass || !ssl.validationApi) {
+    throw new AppError(400, "SSLCommerz is not configured for this project");
+  }
+  const sslGateway = GatewayFactory.getGateway("sslcommerz", project as any);
+  const validation = await sslGateway.verifyPayment({ valId: val_id });
+
+  if (
+    validation.success &&
+    ["VALID", "VALIDATED"].includes(validation.data?.status)
+  ) {
+    await Transaction.updateOne(
+      { transactionId: tran_id, status: "pending" },
+      {
+        status: "success",
+        verificationData: validation.data,
+        paidAt: new Date(),
+      },
+    );
+
+    return {
+      redirectUrl: `${project.successUrl}?transactionId=${tran_id}&status=success&amount=${payment.amount}`,
+    };
+  }
+
+  // SSLCommerz validation failed
+  await Transaction.updateOne(
+    { transactionId: tran_id, status: "pending" },
+    { status: "failed", verificationData: validation.data },
+  );
+
+  return {
+    redirectUrl: `${project.failUrl}?transactionId=${tran_id}&status=failed`,
+  };
+};
+
+// Optional JSON verification endpoint (no redirect)
+const validateSslcommerz = async (body: Record<string, string>) => {
+  const { tran_id } = body;
+  await handleSuccess(body);
+  const tx = await Transaction.findOne({ transactionId: tran_id });
+  if (!tx) throw new AppError(404, "Transaction not found");
+  return tx;
+};
+
+// bKash callback handler — usually GET with paymentID and status
+const handleBkashCallback = async (query: Record<string, any>) => {
+  const paymentID = (query.paymentID || query.paymentId) as string | undefined;
+  const statusRaw = (query.status as string | undefined) ?? "";
+  const status = statusRaw.toLowerCase();
+
+  if (!paymentID) {
+    throw new AppError(400, "paymentID is required");
+  }
+
+  const tx = await Transaction.findOne({
+    gateway: "bkash",
+    "paymentData.paymentID": paymentID,
+  });
+
+  if (!tx) {
+    throw new AppError(404, "Transaction not found");
+  }
+
+  const project = await Project.findOne({ projectId: tx.projectId }).select(
+    "+gateways.bkash.appSecret +gateways.bkash.password",
+  );
+  if (!project) throw new AppError(404, "Project not found");
+
+  // Idempotent — already finalised
+  if (tx.status !== "pending") {
+    const url = tx.status === "success" ? project.successUrl : project.failUrl;
+    return {
+      redirectUrl: `${url}?transactionId=${tx.transactionId}&status=${tx.status}`,
+    };
+  }
+
+  if (status === "cancel" || status === "cancelled") {
+    await Transaction.updateOne(
+      { transactionId: tx.transactionId, status: "pending" },
+      { status: "cancelled" },
+    );
+    return {
+      redirectUrl: `${project.cancelUrl}?transactionId=${tx.transactionId}&status=cancelled`,
+    };
+  }
+
+  if (status === "failure" || status === "failed") {
+    await Transaction.updateOne(
+      { transactionId: tx.transactionId, status: "pending" },
+      { status: "failed" },
+    );
+    return {
+      redirectUrl: `${project.failUrl}?transactionId=${tx.transactionId}&status=failed`,
+    };
+  }
+
+  // success path: execute payment
+  const bkashGateway = GatewayFactory.getGateway("bkash", project as any);
+  const exec = await bkashGateway.verifyPayment({ paymentID });
+  const sanitized = sanitizeGatewayData(exec.data);
+
+  const isSuccess =
+    exec.success &&
+    (sanitized?.statusCode === "0000" ||
+      sanitized?.transactionStatus === "Completed" ||
+      sanitized?.transactionStatus === "Completed " ||
+      sanitized?.transactionStatus === "completed");
+
+  await Transaction.updateOne(
+    { transactionId: tx.transactionId, status: "pending" },
+    {
+      status: isSuccess ? "success" : "failed",
+      verificationData: sanitized,
+      paidAt: isSuccess ? new Date() : undefined,
+    },
+  );
+
+  return {
+    redirectUrl: isSuccess
+      ? `${project.successUrl}?transactionId=${tx.transactionId}&status=success&amount=${tx.amount}`
+      : `${project.failUrl}?transactionId=${tx.transactionId}&status=failed`,
+  };
+};
+
+// Stripe webhook handler (raw-body + signature verification)
+const handleStripeWebhook = async (rawBody: Buffer, signature?: string) => {
+  if (!signature) {
+    throw new AppError(400, "Missing stripe-signature header");
+  }
+
+  // Parse (unverified) just to find projectId for selecting webhook secret
+  let maybeProjectId: string | undefined;
+  try {
+    const parsed = JSON.parse(rawBody.toString("utf8"));
+    maybeProjectId = parsed?.data?.object?.metadata?.projectId;
+  } catch {
+    // ignore
+  }
+
+  if (!maybeProjectId) {
+    throw new AppError(400, "Missing projectId in Stripe metadata");
+  }
+
+  const project = await Project.findOne({ projectId: maybeProjectId }).select(
+    "+gateways.stripe.secretKey +gateways.stripe.webhookSecret",
+  );
+  if (!project) throw new AppError(404, "Project not found");
+
+  const webhookSecret =
+    project.gateways?.stripe?.webhookSecret ??
+    process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (!webhookSecret) {
+    throw new AppError(400, "Stripe webhook secret is not configured");
+  }
+
+  const stripeGateway = GatewayFactory.getGateway("stripe", project as any);
+  const verified = await stripeGateway.verifyPayment({
+    rawBody,
+    signature,
+    webhookSecret,
+  });
+
+  const event = verified.event as any;
+  const object = event?.data?.object;
+  const transactionId = object?.metadata?.transactionId as string | undefined;
+
+  if (!transactionId) {
+    throw new AppError(400, "Missing transactionId in Stripe metadata");
+  }
+
+  if (event.type === "checkout.session.completed") {
+    const paid =
+      object?.payment_status === "paid" || object?.status === "complete";
+    await Transaction.updateOne(
+      { transactionId, gateway: "stripe" },
+      {
+        status: paid ? "success" : "pending",
+        verificationData: sanitizeGatewayData(object),
+        paidAt: paid ? new Date() : undefined,
+      },
+    );
+  } else if (
+    event.type === "checkout.session.expired" ||
+    event.type === "checkout.session.async_payment_failed"
+  ) {
+    await Transaction.updateOne(
+      { transactionId, gateway: "stripe", status: "pending" },
+      {
+        status: "failed",
+        verificationData: sanitizeGatewayData(object),
+      },
+    );
+  }
+
+  return { received: true };
+};
+
+const handleFail = async (
+  body: Record<string, string>,
+): Promise<{ redirectUrl: string }> => {
+  const { tran_id } = body;
+  if (!tran_id) throw new AppError(400, "Transaction ID is required");
+
+  const payment = await Transaction.findOne({ transactionId: tran_id });
+  if (!payment) throw new AppError(404, "Transaction not found");
+
+  const project = await Project.findOne({ projectId: payment.projectId });
+  if (!project) throw new AppError(404, "Project not found");
+
+  // Only downgrade from pending — never overwrite a success
+  if (payment.status === "pending") {
+    const sanitized = sanitizeGatewayData(body as any);
+    await Transaction.updateOne(
+      { transactionId: tran_id, status: "pending" },
+      { status: "failed", paymentData: sanitized },
+    );
+  }
+
+  return {
+    redirectUrl: `${project.failUrl}?transactionId=${tran_id}&status=failed`,
+  };
+};
+
+const handleCancel = async (
+  body: Record<string, string>,
+): Promise<{ redirectUrl: string }> => {
+  const { tran_id } = body;
+  if (!tran_id) throw new AppError(400, "Transaction ID is required");
+
+  const payment = await Transaction.findOne({ transactionId: tran_id });
+  if (!payment) throw new AppError(404, "Transaction not found");
+
+  const project = await Project.findOne({ projectId: payment.projectId });
+  if (!project) throw new AppError(404, "Project not found");
+
+  if (payment.status === "pending") {
+    const sanitized = sanitizeGatewayData(body as any);
+    await Transaction.updateOne(
+      { transactionId: tran_id, status: "pending" },
+      { status: "cancelled", paymentData: sanitized },
+    );
+  }
+
+  return {
+    redirectUrl: `${project.cancelUrl}?transactionId=${tran_id}&status=cancelled`,
+  };
+};
+
+// Query helpers
+
+const getPaymentsByProject = async (projectId: string) => {
+  return Transaction.find({ projectId }).sort({ createdAt: -1 });
+};
+
+const getPaymentByTransactionId = async (
+  transactionId: string,
+  projectId: string,
+) => {
+  const payment = await Transaction.findOne({ transactionId, projectId });
+  if (!payment) throw new AppError(404, "Transaction not found");
+  return payment;
+};
+
+export const PaymentService = {
+  createPayment,
+  handleSuccess,
+  handleFail,
+  handleCancel,
+  validateSslcommerz,
+  handleBkashCallback,
+  handleStripeWebhook,
+  getPaymentsByProject,
+  getPaymentByTransactionId,
+};

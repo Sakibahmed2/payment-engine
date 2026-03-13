@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { Server } from "http";
 import app from "./app";
-import { seedAdmin } from "./utils/seedAdmin";
+import { seedAdmin } from "./app/utils/seedAdmin";
 
 let server: Server;
 
