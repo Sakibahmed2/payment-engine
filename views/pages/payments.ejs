@@ -60,6 +60,7 @@
                 <tr>
                   <th>Transaction ID</th>
                   <th>Project</th>
+                  <th>Gateway</th>
                   <th>Customer</th>
                   <th>Email</th>
                   <th>Phone</th>
@@ -73,6 +74,7 @@
                 <tr>
                   <td><code class="small"><%= p.transactionId %></code></td>
                   <td class="small"><%= p.projectId %></td>
+                  <td class="small text-muted"><%= p.gateway ? p.gateway : '—' %></td>
                   <td><%= p.customerName %></td>
                   <td class="small"><%= p.customerEmail %></td>
                   <td class="small"><%= p.customerPhone %></td>

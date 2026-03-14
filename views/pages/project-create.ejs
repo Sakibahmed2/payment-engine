@@ -7,23 +7,37 @@
     <div class="top-bar d-flex justify-content-between align-items-center px-4 py-3 bg-white border-bottom">
       <div>
         <h5 class="mb-0 fw-bold">Create Project</h5>
-        <small class="text-muted">Set up a new project with SSLCommerz credentials</small>
+        <small class="text-muted">Enable one or more payment gateways for this project</small>
       </div>
       <a href="/projects" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
     </div>
 
     <div class="p-4">
-      <div class="row justify-content-center">
-        <div class="col-lg-8">
+      <div class="row">
+        <div class="col-12">
           <% if (error) { %>
           <div class="alert alert-danger">
             <i class="bi bi-exclamation-circle me-1"></i> <%= error %>
           </div>
           <% } %>
 
-          <div class="card border-0 shadow-sm">
+          <div class="card border-0 shadow-sm w-100">
             <div class="card-body p-4">
               <form method="POST" action="/projects/create">
+                <% const hasFormData = typeof formData !== 'undefined' && Object.keys(formData || {}).length > 0; %>
+                <% const showBkash = hasFormData && (
+                  formData.bkashEnabled ||
+                  formData.bkashAppKey ||
+                  formData.bkashAppSecret ||
+                  formData.bkashUsername ||
+                  formData.bkashPassword ||
+                  formData.bkashCallbackUrl
+                ); %>
+                <% const showStripe = hasFormData && (
+                  formData.stripeEnabled ||
+                  formData.stripeSecretKey ||
+                  formData.stripeWebhookSecret
+                ); %>
                 <!-- Project Info -->
                 <h6 class="fw-bold text-primary mb-3"><i class="bi bi-folder me-1"></i> Project Information</h6>
                 <div class="mb-3">
@@ -36,19 +50,26 @@
                 <hr class="my-4">
 
                 <!-- SSLCommerz -->
-                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-shield-lock me-1"></i> SSLCommerz Credentials</h6>
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <h6 class="fw-bold text-primary mb-0"><i class="bi bi-shield-lock me-1"></i> SSLCommerz</h6>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="sslcommerzEnabled" name="sslcommerzEnabled"
+                      <%= (!hasFormData || formData.sslcommerzEnabled) ? 'checked' : '' %>>
+                    <label class="form-check-label small" for="sslcommerzEnabled">Enabled</label>
+                  </div>
+                </div>
                 <div class="row g-3 mb-3">
                   <div class="col-md-6">
                     <label for="sslStoreId" class="form-label small fw-semibold">Store ID *</label>
                     <input type="text" class="form-control" id="sslStoreId" name="sslStoreId"
                       value="<%= typeof formData !== 'undefined' && formData.sslStoreId ? formData.sslStoreId : '' %>"
-                      placeholder="your_store_id" required>
+                      placeholder="your_store_id">
                   </div>
                   <div class="col-md-6">
                     <label for="sslStorePass" class="form-label small fw-semibold">Store Password *</label>
                     <input type="text" class="form-control" id="sslStorePass" name="sslStorePass"
                       value="<%= typeof formData !== 'undefined' && formData.sslStorePass ? formData.sslStorePass : '' %>"
-                      placeholder="your_store_password" required>
+                      placeholder="your_store_password">
                   </div>
                 </div>
                 <div class="row g-3 mb-3">
@@ -56,17 +77,127 @@
                     <label for="sslPaymentApi" class="form-label small fw-semibold">Payment API URL *</label>
                     <input type="url" class="form-control" id="sslPaymentApi" name="sslPaymentApi"
                       value="<%= typeof formData !== 'undefined' && formData.sslPaymentApi ? formData.sslPaymentApi : '' %>"
-                      placeholder="https://sandbox.sslcommerz.com/gwprocess/v4/api.php" required>
+                      placeholder="https://sandbox.sslcommerz.com/gwprocess/v4/api.php">
                   </div>
                   <div class="col-md-6">
                     <label for="sslValidationApi" class="form-label small fw-semibold">Validation API URL *</label>
                     <input type="url" class="form-control" id="sslValidationApi" name="sslValidationApi"
                       value="<%= typeof formData !== 'undefined' && formData.sslValidationApi ? formData.sslValidationApi : '' %>"
-                      placeholder="https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php" required>
+                      placeholder="https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php">
                   </div>
                 </div>
 
                 <hr class="my-4">
+
+                <div class="d-flex align-items-center justify-content-between">
+                  <div>
+                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-plus-circle me-1"></i> Other Gateways</h6>
+                    <small class="text-muted">Add bKash or Stripe only if you need them.</small>
+                  </div>
+                  <button type="button" id="add-gateway-btn" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Add other
+                  </button>
+                </div>
+
+                <div id="gateway-picker" class="mt-3" style="display:none;">
+                  <div class="border rounded p-3 bg-light">
+                    <div class="small fw-semibold mb-2">Select a gateway to add:</div>
+                    <div class="d-flex gap-2 flex-wrap">
+                      <button type="button" class="btn btn-sm btn-outline-primary" data-gateway="bkash"><i class="bi bi-phone me-1"></i> bKash</button>
+                      <button type="button" class="btn btn-sm btn-outline-primary" data-gateway="stripe"><i class="bi bi-credit-card me-1"></i> Stripe</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="gateway-bkash" class="mt-3 <%= showBkash ? '' : 'd-none' %>">
+                  <!-- bKash -->
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-phone me-1"></i> bKash</h6>
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" id="bkashEnabled" name="bkashEnabled"
+                        <%= typeof formData !== 'undefined' && formData.bkashEnabled ? 'checked' : '' %>>
+                      <label class="form-check-label small" for="bkashEnabled">Enabled</label>
+                    </div>
+                  </div>
+                  <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                      <label for="bkashAppKey" class="form-label small fw-semibold">App Key</label>
+                      <input type="text" class="form-control" id="bkashAppKey" name="bkashAppKey"
+                        value="<%= typeof formData !== 'undefined' && formData.bkashAppKey ? formData.bkashAppKey : '' %>"
+                        placeholder="bkash_app_key">
+                    </div>
+                    <div class="col-md-6">
+                      <label for="bkashAppSecret" class="form-label small fw-semibold">App Secret</label>
+                      <input type="text" class="form-control" id="bkashAppSecret" name="bkashAppSecret"
+                        value="<%= typeof formData !== 'undefined' && formData.bkashAppSecret ? formData.bkashAppSecret : '' %>"
+                        placeholder="bkash_app_secret">
+                    </div>
+                  </div>
+                  <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                      <label for="bkashUsername" class="form-label small fw-semibold">Username</label>
+                      <input type="text" class="form-control" id="bkashUsername" name="bkashUsername"
+                        value="<%= typeof formData !== 'undefined' && formData.bkashUsername ? formData.bkashUsername : '' %>"
+                        placeholder="bkash_username">
+                    </div>
+                    <div class="col-md-6">
+                      <label for="bkashPassword" class="form-label small fw-semibold">Password</label>
+                      <input type="text" class="form-control" id="bkashPassword" name="bkashPassword"
+                        value="<%= typeof formData !== 'undefined' && formData.bkashPassword ? formData.bkashPassword : '' %>"
+                        placeholder="bkash_password">
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="bkashCallbackUrl" class="form-label small fw-semibold">Callback URL (optional)</label>
+                    <input type="url" class="form-control" id="bkashCallbackUrl" name="bkashCallbackUrl"
+                      value="<%= typeof formData !== 'undefined' && formData.bkashCallbackUrl ? formData.bkashCallbackUrl : '' %>"
+                      placeholder="https://your-domain.com/api/v1/payment/bkash/callback">
+                    <small class="text-muted">If empty, the engine uses <code>/api/v1/payment/bkash/callback</code> based on <code>SERVER_URL</code>.</small>
+                  </div>
+                  <hr class="my-4">
+                </div>
+
+                <div id="gateway-stripe" class="mt-3 <%= showStripe ? '' : 'd-none' %>">
+                  <!-- Stripe -->
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-credit-card me-1"></i> Stripe</h6>
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" id="stripeEnabled" name="stripeEnabled"
+                        <%= typeof formData !== 'undefined' && formData.stripeEnabled ? 'checked' : '' %>>
+                      <label class="form-check-label small" for="stripeEnabled">Enabled</label>
+                    </div>
+                  </div>
+                  <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                      <label for="stripeSecretKey" class="form-label small fw-semibold">Secret Key</label>
+                      <input type="text" class="form-control" id="stripeSecretKey" name="stripeSecretKey"
+                        value="<%= typeof formData !== 'undefined' && formData.stripeSecretKey ? formData.stripeSecretKey : '' %>"
+                        placeholder="sk_live_... or sk_test_...">
+                    </div>
+                    <div class="col-md-6">
+                      <label for="stripeWebhookSecret" class="form-label small fw-semibold">Webhook Secret (optional)</label>
+                      <input type="text" class="form-control" id="stripeWebhookSecret" name="stripeWebhookSecret"
+                        value="<%= typeof formData !== 'undefined' && formData.stripeWebhookSecret ? formData.stripeWebhookSecret : '' %>"
+                        placeholder="whsec_...">
+                    </div>
+                  </div>
+                  <hr class="my-4">
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Default Gateway -->
+                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-sliders me-1"></i> Default Gateway</h6>
+                <div class="mb-3">
+                  <label for="defaultGateway" class="form-label small fw-semibold">Default Gateway (optional)</label>
+                  <select class="form-select" id="defaultGateway" name="defaultGateway">
+                    <option value="" <%= typeof formData !== 'undefined' && !formData.defaultGateway ? 'selected' : '' %>>Auto (recommended)</option>
+                    <option value="sslcommerz" <%= typeof formData !== 'undefined' && formData.defaultGateway === 'sslcommerz' ? 'selected' : '' %>>SSLCommerz</option>
+                    <option value="bkash" <%= typeof formData !== 'undefined' && formData.defaultGateway === 'bkash' ? 'selected' : '' %>>bKash</option>
+                    <option value="stripe" <%= typeof formData !== 'undefined' && formData.defaultGateway === 'stripe' ? 'selected' : '' %>>Stripe</option>
+                  </select>
+                  <small class="text-muted">If the client doesn't send <code>gateway</code> in <code>/api/v1/payment/create</code>, this gateway is used.</small>
+                </div>
 
                 <!-- Redirect URLs -->
                 <h6 class="fw-bold text-primary mb-3"><i class="bi bi-link-45deg me-1"></i> Redirect URLs</h6>
@@ -102,6 +233,95 @@
               </form>
             </div>
           </div>
+
+          <script>
+            (function() {
+              function isVisible(el) {
+                if (!el) return false;
+                return window.getComputedStyle(el).display !== 'none';
+              }
+
+              function updateGatewayPicker() {
+                var bkashWrap = document.getElementById('gateway-bkash');
+                var stripeWrap = document.getElementById('gateway-stripe');
+                var addBtn = document.getElementById('add-gateway-btn');
+                var picker = document.getElementById('gateway-picker');
+
+                var bkashAdded = isVisible(bkashWrap);
+                var stripeAdded = isVisible(stripeWrap);
+
+                var optBkash = document.querySelector('[data-gateway="bkash"]');
+                var optStripe = document.querySelector('[data-gateway="stripe"]');
+
+                if (optBkash) optBkash.classList.toggle('d-none', bkashAdded);
+                if (optStripe) optStripe.classList.toggle('d-none', stripeAdded);
+
+                var hasRemaining = !(bkashAdded && stripeAdded);
+                if (addBtn) addBtn.classList.toggle('d-none', !hasRemaining);
+
+                if (!hasRemaining && picker) {
+                  picker.style.display = 'none';
+                }
+              }
+
+              function addGateway(name) {
+                var wrap = document.getElementById('gateway-' + name);
+                if (wrap) {
+                  wrap.classList.remove('d-none');
+                }
+
+                var enabled = document.getElementById(name + 'Enabled');
+                if (enabled) {
+                  enabled.checked = true;
+                  enabled.dispatchEvent(new Event('change'));
+                }
+
+                var picker = document.getElementById('gateway-picker');
+                if (picker) picker.style.display = 'none';
+
+                updateGatewayPicker();
+              }
+
+              function toggleRequired(enabledId, fieldIds) {
+                const enabled = document.getElementById(enabledId);
+                const update = () => {
+                  const on = enabled && enabled.checked;
+                  fieldIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    if (on) el.setAttribute('required', 'required');
+                    else el.removeAttribute('required');
+                  });
+                };
+                if (enabled) {
+                  enabled.addEventListener('change', update);
+                  update();
+                }
+              }
+
+              var addBtn = document.getElementById('add-gateway-btn');
+              var picker = document.getElementById('gateway-picker');
+              if (addBtn && picker) {
+                addBtn.addEventListener('click', function() {
+                  updateGatewayPicker();
+                  picker.style.display = isVisible(picker) ? 'none' : 'block';
+                });
+              }
+
+              document.querySelectorAll('[data-gateway]').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                  var gw = btn.getAttribute('data-gateway');
+                  if (gw) addGateway(gw);
+                });
+              });
+
+              toggleRequired('sslcommerzEnabled', ['sslStoreId', 'sslStorePass', 'sslPaymentApi', 'sslValidationApi']);
+              toggleRequired('bkashEnabled', ['bkashAppKey', 'bkashAppSecret', 'bkashUsername', 'bkashPassword']);
+              toggleRequired('stripeEnabled', ['stripeSecretKey']);
+
+              updateGatewayPicker();
+            })();
+          </script>
         </div>
       </div>
     </div>

@@ -2,12 +2,14 @@ import express from "express";
 import path from "path";
 import cors from "cors";
 import cookieSession from "cookie-session";
-import { AdminRoutes } from "./routes/admin.route";
-import { globalErrorHandler } from "./middlewares/globalErrorHandler";
-import { ProjectRoute } from "./routes/project.route";
-import { PaymentRoute } from "./routes/payment.route";
-import { ViewRoutes } from "./routes/view.route";
+
+import { ProjectRoute } from "./app/modules/project/project.route";
+import { PaymentRoute } from "./app/modules/payment/payment.route";
+import { ViewRoutes } from "./app/routes/view.route";
+import { PaymentController } from "./app/modules/payment/payment.controller";
 import dotenv from "dotenv";
+import { AdminRoutes } from "./app/modules/admin/admin.route";
+import { globalErrorHandler } from "./app/middlewares/globalErrorHandler";
 
 dotenv.config();
 
@@ -21,9 +23,17 @@ app.set("views", [
 ]);
 
 // Static files
+app.use(express.static(path.join(__dirname, "..", "public")));
 app.use(express.static(path.join(__dirname, "public")));
 
 // Middlewares
+// Stripe webhook must receive the raw body (before express.json())
+app.post(
+  "/api/v1/payment/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  PaymentController.stripeWebhook,
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
