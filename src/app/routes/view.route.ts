@@ -246,6 +246,242 @@ router.post(
 );
 
 router.get(
+  "/projects/:id/edit",
+  sessionAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const project = await Project.findById(req.params.id)
+        .select("-secretKey -secretKeyEncrypted")
+        .lean();
+
+      if (!project) {
+        return res.render("pages/error", {
+          title: "Not Found",
+          errorCode: 404,
+          errorMessage: "Project not found.",
+          admin: req.session.admin,
+        });
+      }
+
+      res.render("pages/project-edit", {
+        title: "Edit Project",
+        admin: req.session.admin,
+        project,
+        error: null,
+        formData: {},
+      });
+    } catch {
+      res.render("pages/error", {
+        title: "Error",
+        errorCode: 500,
+        errorMessage: "Failed to load project.",
+        admin: req.session.admin,
+      });
+    }
+  },
+);
+
+router.post(
+  "/projects/:id/edit",
+  sessionAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const parseEnabled = (v: any) => v === "on" || v === true;
+      const isNonEmpty = (v: any) =>
+        typeof v === "string" && v.trim().length > 0;
+
+      const existing = await Project.findById(req.params.id)
+        .select(
+          [
+            "-secretKey",
+            "-secretKeyEncrypted",
+            "+gateways.sslcommerz.storePass",
+            "+gateways.bkash.appSecret",
+            "+gateways.bkash.password",
+            "+gateways.stripe.secretKey",
+            "+gateways.stripe.webhookSecret",
+          ].join(" "),
+        )
+        .lean();
+
+      if (!existing) {
+        return res.render("pages/error", {
+          title: "Not Found",
+          errorCode: 404,
+          errorMessage: "Project not found.",
+          admin: req.session.admin,
+        });
+      }
+
+      const {
+        projectName,
+        // SSLCommerz
+        sslcommerzEnabled,
+        sslStoreId,
+        sslStorePass,
+        sslPaymentApi,
+        sslValidationApi,
+        // bKash
+        bkashEnabled,
+        bkashAppKey,
+        bkashAppSecret,
+        bkashUsername,
+        bkashPassword,
+        bkashCallbackUrl,
+        // Stripe
+        stripeEnabled,
+        stripeSecretKey,
+        stripeWebhookSecret,
+        defaultGateway,
+        successUrl,
+        failUrl,
+        cancelUrl,
+      } = req.body;
+
+      if (projectName && projectName !== existing.projectName) {
+        const dup = await Project.findOne({
+          projectName,
+          _id: { $ne: existing._id },
+        }).lean();
+        if (dup) {
+          throw new Error("Project with the same name already exists");
+        }
+      }
+
+      const mergedGateways: any = {
+        sslcommerz: {
+          ...(existing as any).gateways?.sslcommerz,
+          enabled: parseEnabled(sslcommerzEnabled),
+          storeId: sslStoreId,
+          paymentApi: sslPaymentApi,
+          validationApi: sslValidationApi,
+          storePass: isNonEmpty(sslStorePass)
+            ? sslStorePass
+            : (existing as any).gateways?.sslcommerz?.storePass,
+        },
+        bkash: {
+          ...(existing as any).gateways?.bkash,
+          enabled: parseEnabled(bkashEnabled),
+          appKey: bkashAppKey,
+          username: bkashUsername,
+          callbackUrl: bkashCallbackUrl,
+          appSecret: isNonEmpty(bkashAppSecret)
+            ? bkashAppSecret
+            : (existing as any).gateways?.bkash?.appSecret,
+          password: isNonEmpty(bkashPassword)
+            ? bkashPassword
+            : (existing as any).gateways?.bkash?.password,
+        },
+        stripe: {
+          ...(existing as any).gateways?.stripe,
+          enabled: parseEnabled(stripeEnabled),
+          secretKey: isNonEmpty(stripeSecretKey)
+            ? stripeSecretKey
+            : (existing as any).gateways?.stripe?.secretKey,
+          webhookSecret: isNonEmpty(stripeWebhookSecret)
+            ? stripeWebhookSecret
+            : (existing as any).gateways?.stripe?.webhookSecret,
+        },
+      };
+
+      // Basic validation for enabled gateways
+      if (mergedGateways.sslcommerz.enabled) {
+        if (!mergedGateways.sslcommerz.storeId) {
+          throw new Error("SSLCommerz Store ID is required when enabled");
+        }
+        if (!mergedGateways.sslcommerz.storePass) {
+          throw new Error("SSLCommerz Store Password is required when enabled");
+        }
+        if (!mergedGateways.sslcommerz.paymentApi) {
+          throw new Error(
+            "SSLCommerz Payment API URL is required when enabled",
+          );
+        }
+        if (!mergedGateways.sslcommerz.validationApi) {
+          throw new Error(
+            "SSLCommerz Validation API URL is required when enabled",
+          );
+        }
+      }
+      if (mergedGateways.bkash.enabled) {
+        if (!mergedGateways.bkash.appKey) {
+          throw new Error("bKash App Key is required when enabled");
+        }
+        if (!mergedGateways.bkash.appSecret) {
+          throw new Error("bKash App Secret is required when enabled");
+        }
+        if (!mergedGateways.bkash.username) {
+          throw new Error("bKash Username is required when enabled");
+        }
+        if (!mergedGateways.bkash.password) {
+          throw new Error("bKash Password is required when enabled");
+        }
+      }
+      if (mergedGateways.stripe.enabled) {
+        if (!mergedGateways.stripe.secretKey) {
+          throw new Error("Stripe Secret Key is required when enabled");
+        }
+      }
+
+      const enabled: string[] = [];
+      if (mergedGateways.sslcommerz.enabled) enabled.push("sslcommerz");
+      if (mergedGateways.bkash.enabled) enabled.push("bkash");
+      if (mergedGateways.stripe.enabled) enabled.push("stripe");
+
+      if (defaultGateway && !enabled.includes(defaultGateway)) {
+        throw new Error("Default gateway must be enabled (or choose Auto)");
+      }
+
+      const computedDefaultGateway =
+        defaultGateway ||
+        (enabled.length === 1
+          ? enabled[0]
+          : enabled.includes("sslcommerz")
+            ? "sslcommerz"
+            : enabled[0]);
+
+      await Project.findByIdAndUpdate(
+        existing._id,
+        {
+          $set: {
+            projectName,
+            gateways: mergedGateways,
+            defaultGateway: computedDefaultGateway || undefined,
+            successUrl,
+            failUrl,
+            cancelUrl,
+          },
+        },
+        { new: true },
+      );
+
+      res.redirect(`/projects/${existing._id}`);
+    } catch (e: any) {
+      const project = await Project.findById(req.params.id)
+        .select("-secretKey -secretKeyEncrypted")
+        .lean();
+
+      if (!project) {
+        return res.render("pages/error", {
+          title: "Not Found",
+          errorCode: 404,
+          errorMessage: "Project not found.",
+          admin: req.session.admin,
+        });
+      }
+
+      res.render("pages/project-edit", {
+        title: "Edit Project",
+        admin: req.session.admin,
+        project,
+        error: e?.message || "Failed to update project. Please check inputs.",
+        formData: req.body,
+      });
+    }
+  },
+);
+
+router.get(
   "/projects/:id",
   sessionAuth,
   async (req: Request, res: Response) => {

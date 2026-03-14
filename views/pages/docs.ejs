@@ -16,18 +16,20 @@
 <div class="container py-5">
   <div class="row">
     <!-- Sidebar Nav -->
-    <div class="col-lg-3 mb-4">
+    <div class="col-lg-3 mb-4 ">
       <div class="docs-sidebar sticky-top" style="top:80px;">
         <h6 class="text-uppercase fw-bold text-muted mb-3">Documentation</h6>
         <nav class="nav flex-column">
           <a class="nav-link px-0" href="#introduction">Introduction</a>
           <a class="nav-link px-0" href="#authentication">Authentication</a>
           <a class="nav-link px-0" href="#create-payment">Create Payment</a>
+          <a class="nav-link px-0" href="#gateways">Gateway Selection</a>
           <a class="nav-link px-0" href="#headers">Required Headers</a>
           <a class="nav-link px-0" href="#request-example">Example Request</a>
           <a class="nav-link px-0" href="#response-example">Example Response</a>
           <a class="nav-link px-0" href="#payment-flow">Payment Flow</a>
           <a class="nav-link px-0" href="#redirects">Redirect Flow</a>
+          <a class="nav-link px-0" href="#stripe-webhook">Stripe Webhook</a>
           <a class="nav-link px-0" href="#query-payments">Query Payments</a>
           <a class="nav-link px-0" href="#security">Security</a>
         </nav>
@@ -41,10 +43,14 @@
       <!-- Introduction -->
       <section id="introduction" class="mb-5">
         <h2 class="fw-bold border-bottom pb-2">Introduction</h2>
-        <p>Payment Engine is a centralized payment gateway service that simplifies SSLCommerz integration. Instead of integrating SSLCommerz directly in each project, you create a project in Payment Engine and use our simple REST API to process payments.</p>
+        <p>Payment Engine is a centralized payment gateway service that lets you process payments through <strong>SSLCommerz</strong>, <strong>bKash</strong>, and <strong>Stripe</strong> from a single REST API. Instead of integrating each gateway inside every project, you create a project in Payment Engine, configure one or more gateways, and use the API to initiate and track payments.</p>
         <div class="alert alert-info">
           <i class="bi bi-info-circle me-1"></i>
-          <strong>Base URL:</strong> <code>https://your-domain.com/api/v1</code>
+          <strong>Base URL:</strong> <code><%= process.env.SERVER_URL || 'https://your-domain.com' %>/api/v1</code>
+        </div>
+        <div class="alert alert-secondary">
+          <i class="bi bi-gear me-1"></i>
+          <strong>Server URL:</strong> Set <code>SERVER_URL</code> in your environment so gateway callbacks (SSLCommerz/bKash) and Stripe webhooks work correctly.
         </div>
       </section>
 
@@ -87,12 +93,38 @@
             </thead>
             <tbody>
               <tr><td><code>amount</code></td><td>number</td><td>Yes</td><td>Payment amount (positive number)</td></tr>
+              <tr><td><code>currency</code></td><td>string</td><td>No</td><td>Currency code (default: <code>BDT</code>). For bKash/Stripe it is uppercased internally.</td></tr>
               <tr><td><code>customerName</code></td><td>string</td><td>Yes</td><td>Customer's full name</td></tr>
               <tr><td><code>customerEmail</code></td><td>string</td><td>Yes</td><td>Customer's email address</td></tr>
               <tr><td><code>customerPhone</code></td><td>string</td><td>Yes</td><td>Customer's phone number</td></tr>
+              <tr><td><code>gateway</code></td><td>string</td><td>No</td><td>Choose <code>sslcommerz</code>, <code>bkash</code>, or <code>stripe</code>. If omitted, Payment Engine uses your project's <code>defaultGateway</code> (or falls back to <code>sslcommerz</code>).</td></tr>
+              <tr><td><code>transactionId</code></td><td>string</td><td>No</td><td>Optional idempotency key. If omitted, Payment Engine generates one.</td></tr>
             </tbody>
           </table>
         </div>
+        <div class="alert alert-info small">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>Tip:</strong> If you generate your own <code>transactionId</code>, re-trying the same request is safer and easier to reconcile.
+        </div>
+      </section>
+
+      <!-- Gateway Selection -->
+      <section id="gateways" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Gateway Selection</h2>
+        <p>You can use Payment Engine in two ways:</p>
+        <div class="card border-0 bg-light p-4">
+          <ol class="mb-0">
+            <li class="mb-2"><strong>Per request:</strong> send <code>gateway</code> in the request body.</li>
+            <li class="mb-0"><strong>Default:</strong> omit <code>gateway</code> and configure <code>defaultGateway</code> in your project.</li>
+          </ol>
+        </div>
+
+        <h5 class="mt-4 fw-bold">Supported values</h5>
+        <ul class="mb-0">
+          <li><code>sslcommerz</code> — redirects are finalized through Payment Engine callbacks (<code>/success</code>, <code>/fail</code>, <code>/cancel</code>).</li>
+          <li><code>bkash</code> — uses bKash callback (<code>/bkash/callback</code>) to finalize status.</li>
+          <li><code>stripe</code> — uses Stripe Checkout + webhook (<code>/stripe/webhook</code>) to finalize status.</li>
+        </ul>
       </section>
 
       <!-- Headers -->
@@ -106,16 +138,22 @@ x-secret-key: sk_your_secret_key_here</code></pre>
       <!-- Example Request -->
       <section id="request-example" class="mb-5">
         <h2 class="fw-bold border-bottom pb-2">Example Request</h2>
-        <pre class="bg-dark text-light p-3 rounded"><code>curl -X POST https://your-domain.com/api/v1/payment/create \
+        <pre class="bg-dark text-light p-3 rounded"><code>curl -X POST <%= process.env.SERVER_URL || 'https://your-domain.com' %>/api/v1/payment/create \
   -H "Content-Type: application/json" \
   -H "x-client-key: ck_a1b2c3d4e5f6g7h8i9j0" \
   -H "x-secret-key: sk_k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6" \
   -d '{
+    "gateway": "sslcommerz",
     "amount": 500,
+    "currency": "BDT",
     "customerName": "John Doe",
     "customerEmail": "john@example.com",
     "customerPhone": "01700000000"
   }'</code></pre>
+        <div class="alert alert-secondary small mt-3">
+          <i class="bi bi-lightning-charge me-1"></i>
+          To force a gateway, change <code>gateway</code> to <code>bkash</code> or <code>stripe</code>. If you omit it, the project's <code>defaultGateway</code> is used.
+        </div>
       </section>
 
       <!-- Example Response -->
@@ -128,10 +166,10 @@ x-secret-key: sk_your_secret_key_here</code></pre>
   "message": "Payment initiated successfully",
   "data": {
     "transactionId": "txn_1709912345_a1b2c3d4e5f6",
-    "gatewayUrl": "https://sandbox.sslcommerz.com/gwprocess/v4/gw.php?..."
+    "gatewayUrl": "https://..."
   }
 }</code></pre>
-        <p class="mt-2"><strong>Redirect the user to <code>gatewayUrl</code></strong> to complete the payment on SSLCommerz.</p>
+        <p class="mt-2"><strong>Redirect the user to <code>gatewayUrl</code></strong> to complete the payment on the selected gateway.</p>
       </section>
 
       <!-- Payment Flow -->
@@ -140,12 +178,11 @@ x-secret-key: sk_your_secret_key_here</code></pre>
         <div class="card border-0 bg-light p-4">
           <ol class="mb-0">
             <li class="mb-2">Your app calls <code>POST /api/v1/payment/create</code> with customer info.</li>
-            <li class="mb-2">Payment Engine initiates a transaction with SSLCommerz and returns a <code>gatewayUrl</code>.</li>
+            <li class="mb-2">Payment Engine initiates a transaction with the chosen gateway (<code>sslcommerz</code>, <code>bkash</code>, or <code>stripe</code>) and returns a <code>gatewayUrl</code>.</li>
             <li class="mb-2">Your app redirects the user to the <code>gatewayUrl</code>.</li>
-            <li class="mb-2">The user completes payment on SSLCommerz.</li>
-            <li class="mb-2">SSLCommerz sends a callback to Payment Engine's internal endpoints.</li>
-            <li class="mb-2">Payment Engine validates the transaction with SSLCommerz's validation API.</li>
-            <li class="mb-0">The user is redirected to your project's <strong>successUrl</strong>, <strong>failUrl</strong>, or <strong>cancelUrl</strong> with query params.</li>
+            <li class="mb-2">The user completes payment on the gateway.</li>
+            <li class="mb-2">The gateway notifies Payment Engine (callback/webhook), and Payment Engine finalizes the transaction status.</li>
+            <li class="mb-0">The user is redirected to your project's <strong>successUrl</strong>, <strong>failUrl</strong>, or <strong>cancelUrl</strong> (behavior varies per gateway).</li>
           </ol>
         </div>
       </section>
@@ -153,13 +190,37 @@ x-secret-key: sk_your_secret_key_here</code></pre>
       <!-- Redirects -->
       <section id="redirects" class="mb-5">
         <h2 class="fw-bold border-bottom pb-2">Redirect Flow</h2>
-        <p>After payment, the user is redirected to the URL configured in your project with query parameters:</p>
-        <h5 class="fw-bold mt-3">Success Redirect</h5>
-        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/success?transactionId=txn_xxx&status=success&amount=500</code></pre>
-        <h5 class="fw-bold mt-3">Fail Redirect</h5>
-        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/fail?transactionId=txn_xxx&status=failed</code></pre>
-        <h5 class="fw-bold mt-3">Cancel Redirect</h5>
-        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/cancel?transactionId=txn_xxx&status=cancelled</code></pre>
+        <p>After payment, the user is redirected to the URLs configured in your project. Redirect query parameters vary by gateway.</p>
+
+        <h5 class="fw-bold mt-3">SSLCommerz / bKash</h5>
+        <p class="mb-2">Payment Engine finalizes the status and redirects with <code>status</code> (and sometimes <code>amount</code>):</p>
+        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/success?transactionId=txn_xxx&status=success&amount=500
+https://your-app.com/payment/fail?transactionId=txn_xxx&status=failed
+https://your-app.com/payment/cancel?transactionId=txn_xxx&status=cancelled</code></pre>
+
+        <h5 class="fw-bold mt-3">Stripe</h5>
+        <p class="mb-2">Stripe redirect URLs include <code>transactionId</code>. Final payment status is confirmed via webhook + status query:</p>
+        <pre class="bg-dark text-light p-3 rounded"><code>https://your-app.com/payment/success?transactionId=txn_xxx
+https://your-app.com/payment/cancel?transactionId=txn_xxx</code></pre>
+        <div class="alert alert-warning small mt-3">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          <strong>Stripe tip:</strong> After redirect, call <code>GET /api/v1/payment/status/:transactionId</code> from your backend to confirm <code>success</code>.
+        </div>
+      </section>
+
+      <!-- Stripe Webhook -->
+      <section id="stripe-webhook" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Stripe Webhook</h2>
+        <p>Stripe payments are finalized through a webhook event. Configure Stripe to send events to:</p>
+        <pre class="bg-dark text-light p-3 rounded"><code><%= process.env.SERVER_URL || 'https://your-domain.com' %>/api/v1/payment/stripe/webhook</code></pre>
+        <div class="alert alert-info small">
+          <i class="bi bi-info-circle me-1"></i>
+          Payment Engine verifies webhook signatures using your project's Stripe webhook secret (or <code>STRIPE_WEBHOOK_SECRET</code> as a fallback).
+        </div>
+        <div class="alert alert-secondary small mb-0">
+          <i class="bi bi-shield-check me-1"></i>
+          Stripe sends the signature in the <code>stripe-signature</code> header. Payment Engine expects raw JSON body for verification.
+        </div>
       </section>
 
       <!-- Query Payments -->
