@@ -8,6 +8,7 @@ import {
   superAdminOnly,
 } from "../middlewares/session.auth.middleware";
 import { ProjectServices } from "../modules/project/project.service";
+import { PaymentService } from "../modules/payment/payment.service";
 import { decryptProjectSecret } from "../utils/secretVault";
 import { Admin } from "../modules/admin/admin.model";
 
@@ -585,39 +586,32 @@ router.post(
 
 router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = 25;
-    const skip = (page - 1) * limit;
-
-    const filter: Record<string, any> = {};
-    if (req.query.status && req.query.status !== "all") {
-      filter.status = req.query.status;
-    }
-    if (req.query.projectId) {
-      filter.projectId = req.query.projectId;
-    }
-
-    const [payments, total, projects] = await Promise.all([
-      Transaction.find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      Transaction.countDocuments(filter),
+    const [result, projects] = await Promise.all([
+      PaymentService.getPaymentsWithFilters({
+        page: req.query.page ? parseInt(req.query.page as string, 1) : 1,
+        limit: req.query.limit ? parseInt(req.query.limit as string, 20) : 20,
+        status: req.query.status as string | undefined,
+        projectId: req.query.projectId as string | undefined,
+        customerName: req.query.customerName as string | undefined,
+        customerPhone: req.query.customerPhone as string | undefined,
+        transactionId: req.query.transactionId as string | undefined,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+      }),
       Project.find().select("projectId projectName").lean(),
     ]);
 
     res.render("pages/payments", {
       title: "Payments",
       admin: req.session.admin,
-      payments,
+      payments: result.payments,
       projects,
-      total,
-      page,
-      totalPages: Math.ceil(total / limit),
+      total: result.total,
+      page: result.page,
+      totalPages: result.totalPages,
       filters: req.query,
     });
-  } catch {
+  } catch (e) {
     res.render("pages/error", {
       title: "Error",
       errorCode: 500,

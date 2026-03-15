@@ -15,3 +15,15 @@ export interface IPayment {
   createdAt?: Date;
   updatedAt?: Date;
 }
+
+export interface IPaymentFilters {
+  page?: number | string;
+  limit?: number | string;
+  status?: string;
+  projectId?: string;
+  customerName?: string;
+  customerPhone?: string;
+  transactionId?: string;
+  startDate?: string;
+  endDate?: string;
+}

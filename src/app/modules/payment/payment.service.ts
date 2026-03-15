@@ -6,6 +6,7 @@ import { CreatePaymentInput } from "./payment.validation";
 import { generateTransactionId } from "../../utils/payment.utils";
 import { GatewayFactory } from "../gateway/gateway.factory";
 import { GatewayName } from "../transaction/transaction.interface";
+import { IPaymentFilters } from "./payment.interface";
 
 // Remove verbose fields from gateway responses before persisting
 const sanitizeGatewayData = (raw: any) => {
@@ -388,6 +389,69 @@ const getPaymentByTransactionId = async (
   return payment;
 };
 
+// Aggregation-based filtered payments with pagination
+const getPaymentsWithFilters = async (filters: IPaymentFilters) => {
+  const page = Math.max(1, parseInt(String(filters.page || "1"), 10) || 1);
+  const limit = Math.max(1, parseInt(String(filters.limit || "25"), 10) || 25);
+  const skip = (page - 1) * limit;
+
+  const match: Record<string, any> = {};
+
+  if (filters.status && filters.status !== "all") match.status = filters.status;
+  if (filters.projectId) match.projectId = filters.projectId;
+  if (filters.transactionId) {
+    match.transactionId = { $regex: filters.transactionId, $options: "i" };
+  }
+  if (filters.customerPhone) {
+    match.customerPhone = { $regex: filters.customerPhone, $options: "i" };
+  }
+  if (filters.customerName) {
+    const nameRegex = { $regex: filters.customerName, $options: "i" };
+    match.$or = [{ customerName: nameRegex }, { customerEmail: nameRegex }];
+  }
+  if (filters.startDate || filters.endDate) {
+    match.createdAt = {} as any;
+    if (filters.startDate) {
+      const sd = new Date(filters.startDate);
+      if (!isNaN(sd.getTime())) match.createdAt.$gte = sd;
+    }
+    if (filters.endDate) {
+      const ed = new Date(filters.endDate);
+      if (!isNaN(ed.getTime())) {
+        // include whole day
+        ed.setHours(23, 59, 59, 999);
+        match.createdAt.$lte = ed;
+      }
+    }
+    // if createdAt ended up empty, delete
+    if (Object.keys(match.createdAt).length === 0) delete match.createdAt;
+  }
+
+  const pipeline: any[] = [
+    { $match: match },
+    { $sort: { createdAt: -1 } },
+    {
+      $facet: {
+        data: [{ $skip: skip }, { $limit: limit }],
+        total: [{ $count: "count" }],
+      },
+    },
+  ];
+
+  const res = await Transaction.aggregate(pipeline);
+  const docs = res[0]?.data || [];
+  const total =
+    (res[0]?.total && res[0].total[0] && res[0].total[0].count) || 0;
+
+  return {
+    payments: docs,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+};
+
 export const PaymentService = {
   createPayment,
   handleSuccess,
@@ -398,4 +462,5 @@ export const PaymentService = {
   handleStripeWebhook,
   getPaymentsByProject,
   getPaymentByTransactionId,
+  getPaymentsWithFilters,
 };

@@ -13,7 +13,7 @@
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
           <form method="GET" action="/payments" class="row g-2 align-items-end">
-            <div class="col-md-3">
+            <div class="col-md-2">
               <label class="form-label small fw-semibold">Status</label>
               <select name="status" class="form-select form-select-sm">
                 <option value="all" <%= filters.status === 'all' || !filters.status ? 'selected' : '' %>>All</option>
@@ -35,7 +35,28 @@
               </select>
             </div>
             <div class="col-md-2">
+              <label class="form-label small fw-semibold">Transaction ID</label>
+              <input name="transactionId" value="<%= filters.transactionId || '' %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Customer</label>
+              <input name="customerName" value="<%= filters.customerName || '' %>" class="form-control form-control-sm" placeholder="name or email" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Phone</label>
+              <input name="customerPhone" value="<%= filters.customerPhone || '' %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Start Date</label>
+              <input type="date" name="startDate" value="<%= filters.startDate || '' %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">End Date</label>
+              <input type="date" name="endDate" value="<%= filters.endDate || '' %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
               <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-funnel me-1"></i>Filter</button>
+              <button type="reset" id="clearFilter" class="btn btn-outline-secondary btn-sm w-100"><i class="bi bi-x-circle me-1"></i>Clear filter</button>
             </div>
           </form>
         </div>
@@ -104,15 +125,15 @@
           <nav>
             <ul class="pagination pagination-sm justify-content-center mb-0">
               <li class="page-item <%= page <= 1 ? 'disabled' : '' %>">
-                <a class="page-link" href="/payments?page=<%= page - 1 %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>">Prev</a>
+                <a class="page-link" href="/payments?page=<%= page - 1 %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>">Prev</a>
               </li>
               <% for (let i = 1; i <= totalPages; i++) { %>
               <li class="page-item <%= i === page ? 'active' : '' %>">
-                <a class="page-link" href="/payments?page=<%= i %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>"><%= i %></a>
+                <a class="page-link" href="/payments?page=<%= i %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>"><%= i %></a>
               </li>
               <% } %>
               <li class="page-item <%= page >= totalPages ? 'disabled' : '' %>">
-                <a class="page-link" href="/payments?page=<%= page + 1 %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>">Next</a>
+                <a class="page-link" href="/payments?page=<%= page + 1 %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>">Next</a>
               </li>
             </ul>
           </nav>
@@ -122,5 +143,19 @@
     </div>
   </div>
 </div>
+
+<script>
+  document.getElementById('clearFilter')?.addEventListener('click', function() {
+    const form = this.closest('form');
+    form.querySelectorAll('input, select').forEach(el => {
+      if (el.name === 'status') {
+        el.value = 'all';
+      } else {
+        el.value = '';
+      }
+    });
+    form.submit();
+  });
+</script>
 
 <%- include('../layouts/footer') %>
