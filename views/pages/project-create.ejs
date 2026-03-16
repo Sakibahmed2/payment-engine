@@ -641,7 +641,7 @@
                     <div class="gateway-toggle-row">
                       <span class="toggle-label">Enable</span>
                       <label class="toggle-switch" onclick="event.stopPropagation()">
-                        <input type="checkbox" id="sslcommerzEnabled" name="sslcommerzEnabled"
+                        <input type="checkbox" id="sslcommerzEnabled" name="gateways[sslcommerz][enabled]"
                           <%= (hasFormData && formData.sslcommerzEnabled) ? 'checked' : '' %>
                           onchange="updateStatus('ssl', this.checked)">
                         <span class="toggle-thumb"></span>
@@ -652,13 +652,13 @@
                     <div class="form-row" style="margin-bottom:12px;">
                       <div class="form-group">
                         <label class="form-label" for="sslStoreId">Store ID <span class="req">*</span></label>
-                        <input type="text" class="form-control form-mono" id="sslStoreId" name="sslStoreId"
+                        <input type="text" class="form-control form-mono" id="sslStoreId" name="gateways[sslcommerz][storeId]"
                           value="<%= hasFormData && formData.sslStoreId ? formData.sslStoreId : '' %>"
                           placeholder="your_store_id">
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="sslStorePass">Store Password <span class="req">*</span></label>
-                        <input type="password" class="form-control form-mono" id="sslStorePass" name="sslStorePass"
+                        <input type="password" class="form-control form-mono" id="sslStorePass" name="gateways[sslcommerz][storePass]"
                           value="<%= hasFormData && formData.sslStorePass ? formData.sslStorePass : '' %>"
                           placeholder="your_store_password">
                         <p class="form-hint">Keep this secret safe.</p>
@@ -667,14 +667,14 @@
                     <div class="form-row">
                       <div class="form-group">
                         <label class="form-label" for="sslPaymentApi">Payment API URL <span class="req">*</span></label>
-                        <input type="url" class="form-control form-mono" id="sslPaymentApi" name="sslPaymentApi"
+                        <input type="url" class="form-control form-mono" id="sslPaymentApi" name="gateways[sslcommerz][paymentApi]"
                           value="<%= hasFormData && formData.sslPaymentApi ? formData.sslPaymentApi : '' %>"
                           placeholder="https://sandbox.sslcommerz.com/gwprocess/v4/api.php">
                         <p class="form-hint">Use sandbox or production endpoint.</p>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="sslValidationApi">Validation API URL <span class="req">*</span></label>
-                        <input type="url" class="form-control form-mono" id="sslValidationApi" name="sslValidationApi"
+                        <input type="url" class="form-control form-mono" id="sslValidationApi" name="gateways[sslcommerz][validationApi]"
                           value="<%= hasFormData && formData.sslValidationApi ? formData.sslValidationApi : '' %>"
                           placeholder="https://sandbox.sslcommerz.com/validator/api/...">
                       </div>
@@ -693,7 +693,7 @@
                     <div class="gateway-toggle-row">
                       <span class="toggle-label">Enable</span>
                       <label class="toggle-switch" onclick="event.stopPropagation()">
-                        <input type="checkbox" id="bkashEnabled" name="bkashEnabled"
+                        <input type="checkbox" id="bkashEnabled" name="gateways[bkash][enabled]"
                           <%= (hasFormData && formData.bkashEnabled) ? 'checked' : '' %>
                           onchange="updateStatus('bkash', this.checked)">
                         <span class="toggle-thumb"></span>
@@ -704,14 +704,14 @@
                     <div class="form-row" style="margin-bottom:12px;">
                       <div class="form-group">
                         <label class="form-label" for="bkashAppKey">App Key</label>
-                        <input type="text" class="form-control form-mono" id="bkashAppKey" name="bkashAppKey"
+                        <input type="text" class="form-control form-mono" id="bkashAppKey" name="gateways[bkash][appKey]"
                           value="<%= hasFormData && formData.bkashAppKey ? formData.bkashAppKey : '' %>"
                           placeholder="bkash_app_key">
                         <p class="form-hint">App Key from bKash dashboard.</p>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="bkashAppSecret">App Secret</label>
-                        <input type="password" class="form-control form-mono" id="bkashAppSecret" name="bkashAppSecret"
+                        <input type="password" class="form-control form-mono" id="bkashAppSecret" name="gateways[bkash][appSecret]"
                           value="<%= hasFormData && formData.bkashAppSecret ? formData.bkashAppSecret : '' %>"
                           placeholder="bkash_app_secret">
                         <p class="form-hint">Do not share this value.</p>
@@ -720,13 +720,13 @@
                     <div class="form-row" style="margin-bottom:12px;">
                       <div class="form-group">
                         <label class="form-label" for="bkashUsername">Username</label>
-                        <input type="text" class="form-control" id="bkashUsername" name="bkashUsername"
+                        <input type="text" class="form-control" id="bkashUsername" name="gateways[bkash][username]"
                           value="<%= hasFormData && formData.bkashUsername ? formData.bkashUsername : '' %>"
                           placeholder="bkash_username">
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="bkashPassword">Password</label>
-                        <input type="password" class="form-control" id="bkashPassword" name="bkashPassword"
+                        <input type="password" class="form-control" id="bkashPassword" name="gateways[bkash][password]"
                           value="<%= hasFormData && formData.bkashPassword ? formData.bkashPassword : '' %>"
                           placeholder="bkash_password">
                         <p class="form-hint">For legacy integrations.</p>
@@ -734,7 +734,7 @@
                     </div>
                     <div class="form-group">
                       <label class="form-label" for="bkashCallbackUrl">Callback URL <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                      <input type="url" class="form-control form-mono" id="bkashCallbackUrl" name="bkashCallbackUrl"
+                      <input type="url" class="form-control form-mono" id="bkashCallbackUrl" name="gateways[bkash][callbackUrl]"
                         value="<%= hasFormData && formData.bkashCallbackUrl ? formData.bkashCallbackUrl : '' %>"
                         placeholder="https://your-domain.com/api/v1/payment/bkash/callback">
                       <p class="form-hint">If empty, defaults to <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">/api/v1/payment/bkash/callback</code> via <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">SERVER_URL</code>.</p>
@@ -753,7 +753,7 @@
                     <div class="gateway-toggle-row">
                       <span class="toggle-label">Enable</span>
                       <label class="toggle-switch" onclick="event.stopPropagation()">
-                        <input type="checkbox" id="stripeEnabled" name="stripeEnabled"
+                        <input type="checkbox" id="stripeEnabled" name="gateways[stripe][enabled]"
                           <%= (hasFormData && formData.stripeEnabled) ? 'checked' : '' %>
                           onchange="updateStatus('stripe', this.checked)">
                         <span class="toggle-thumb"></span>
@@ -764,14 +764,14 @@
                     <div class="form-row">
                       <div class="form-group">
                         <label class="form-label" for="stripeSecretKey">Secret Key</label>
-                        <input type="password" class="form-control form-mono" id="stripeSecretKey" name="stripeSecretKey"
+                        <input type="password" class="form-control form-mono" id="stripeSecretKey" name="gateways[stripe][secretKey]"
                           value="<%= hasFormData && formData.stripeSecretKey ? formData.stripeSecretKey : '' %>"
                           placeholder="sk_live_... or sk_test_...">
                         <p class="form-hint">Use a restricted key in production.</p>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="stripeWebhookSecret">Webhook Secret <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                        <input type="password" class="form-control form-mono" id="stripeWebhookSecret" name="stripeWebhookSecret"
+                        <input type="password" class="form-control form-mono" id="stripeWebhookSecret" name="gateways[stripe][webhookSecret]"
                           value="<%= hasFormData && formData.stripeWebhookSecret ? formData.stripeWebhookSecret : '' %>"
                           placeholder="whsec_...">
                         <p class="form-hint">Verifies incoming webhook signatures.</p>

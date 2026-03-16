@@ -11,8 +11,8 @@
       </div>
       <div class="d-flex gap-2">
         <a href="/projects/<%= project._id %>/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square me-1"></i> Edit</a>
-        <form method="POST" action="/projects/<%= project._id %>/toggle" class="d-inline">
-          <button type="submit" class="btn btn-sm <%= project.isActive ? 'btn-outline-warning' : 'btn-outline-success' %>">
+        <form id="toggleProjectForm" method="POST" action="/projects/<%= project._id %>/toggle" class="d-inline">
+          <button id="toggleProjectBtn" type="submit" class="btn btn-sm <%= project.isActive ? 'btn-outline-warning' : 'btn-outline-success' %>">
             <i class="bi bi-<%= project.isActive ? 'pause' : 'play' %>-fill me-1"></i>
             <%= project.isActive ? 'Disable' : 'Enable' %>
           </button>
@@ -61,6 +61,60 @@
           </div>
         </div>
 
+            <!-- Disable confirmation modal -->
+            <div class="modal fade" id="disableConfirmModal" tabindex="-1" aria-labelledby="disableConfirmLabel" aria-hidden="true">
+              <div class="modal-dialog modal-sm modal-dialog-centered">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <h5 class="modal-title" id="disableConfirmLabel">Confirm Disable</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body">
+                    <p class="mb-0">Are you sure you want to disable this project? This will stop it from accepting new payments.</p>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" id="confirmDisableBtn" class="btn btn-sm btn-danger">Yes, Disable</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <script>
+              (function(){
+                var projectIsActive = <%= project.isActive ? 'true' : 'false' %>;
+                var form = document.getElementById('toggleProjectForm');
+                var btn = document.getElementById('toggleProjectBtn');
+                var confirmBtn = document.getElementById('confirmDisableBtn');
+                var disableModalEl = document.getElementById('disableConfirmModal');
+                var disableModal = null;
+                try { if (disableModalEl && window.bootstrap && window.bootstrap.Modal) disableModal = new bootstrap.Modal(disableModalEl); } catch (e) { disableModal = null; }
+
+                if (!form || !btn) return;
+
+                // Intercept click on the button so we reliably show confirmation before submitting
+                btn.addEventListener('click', function(e){
+                  if (!projectIsActive) return; // enabling doesn't need confirmation
+                  e.preventDefault();
+                  if (disableModal) {
+                    disableModal.show();
+                  } else {
+                    // fallback to native confirm
+                    if (window.confirm('Are you sure you want to disable this project? This will stop it from accepting new payments.')) {
+                      form.submit();
+                    }
+                  }
+                });
+
+                if (confirmBtn) {
+                  confirmBtn.addEventListener('click', function() {
+                    if (disableModal) disableModal.hide();
+                    form.submit();
+                  });
+                }
+              })();
+            </script>
+
         <div class="col-md-6">
           <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white border-bottom">
@@ -100,7 +154,33 @@
         <div class="col-md-6">
           <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white border-bottom">
-              <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 me-1"></i> Gateway Config</h6>
+              <%
+                const _ssl = project?.gateways?.sslcommerz;
+                const _bkash = project?.gateways?.bkash;
+                const _stripe = project?.gateways?.stripe;
+
+                const sslEnabled = !!_ssl?.enabled;
+                const sslHasRequired = !!(_ssl && _ssl.storeId && _ssl.paymentApi && _ssl.validationApi);
+                const sslCanAdd = !_ssl || (!sslEnabled && !sslHasRequired);
+
+                const bkashEnabled = !!_bkash?.enabled;
+                const bkashHasRequired = !!(_bkash && _bkash.appKey && _bkash.appSecret && _bkash.username && _bkash.password);
+                const bkashCanAdd = !_bkash || (!bkashEnabled && !bkashHasRequired);
+
+                const stripeEnabled = !!_stripe?.enabled;
+                const stripeHasRequired = !!(_stripe && _stripe.secretKey);
+                const stripeCanAdd = !_stripe || (!stripeEnabled && !stripeHasRequired);
+
+                const anyCanAdd = sslCanAdd || bkashCanAdd || stripeCanAdd;
+              %>
+              <div class="d-flex align-items-center justify-content-between">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 me-1"></i> Gateway Config</h6>
+                <% if (anyCanAdd) { %>
+                  <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#gatewayModal" title="Add / Configure Gateways">
+                    <i class="bi bi-plus-lg"></i>
+                  </button>
+                <% } %>
+              </div>
             </div>
             <div class="card-body">
               <table class="table table-borderless mb-0">
@@ -262,3 +342,163 @@
 </div>
 
 <%- include('../layouts/footer') %>
+
+<!-- Gateway Add / Configure Modal -->
+<div class="modal fade" id="gatewayModal" tabindex="-1" aria-labelledby="gatewayModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="gatewayModalLabel">Add Gateways</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+            <div class="modal-body">
+              <p class="small text-muted">Add one or more gateways to this project. Only gateways that are not yet added appear here.</p>
+
+              <% if (typeof sslCanAdd !== 'undefined' && sslCanAdd) { %>
+                <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
+                  <input type="hidden" name="gatewayType" value="sslcommerz">
+                  <div class="card mb-3">
+                    <div class="card-header d-flex align-items-center gap-2">
+                      <i class="bi bi-shield-lock fs-5 text-primary"></i>
+                      <div>
+                        <div class="fw-bold">SSLCommerz</div>
+                        <small class="text-muted">Not configured</small>
+                      </div>
+                    </div>
+                    <div class="card-body">
+                      <div class="row g-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Store ID <span class="req"></span></label>
+                            <input name="sslStoreId" class="form-control form-control-sm" placeholder="Store ID">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Store Password</label>
+                            <input name="sslStorePass" class="form-control form-control-sm" placeholder="Store Password">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Payment API URL</label>
+                            <input name="sslPaymentApi" class="form-control form-control-sm" placeholder="https://...">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Validation API URL</label>
+                            <input name="sslValidationApi" class="form-control form-control-sm" placeholder="https://...">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="d-flex justify-content-end mt-3">
+                        <button class="btn btn-sm btn-primary">Add SSLCommerz</button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              <% } %>
+
+              <% if (typeof bkashCanAdd !== 'undefined' && bkashCanAdd) { %>
+                <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
+                  <input type="hidden" name="gatewayType" value="bkash">
+                  <div class="card mb-3">
+                    <div class="card-header d-flex align-items-center gap-2">
+                      <i class="bi bi-wallet2 fs-5 text-success"></i>
+                      <div>
+                        <div class="fw-bold">bKash</div>
+                        <small class="text-muted">Not configured</small>
+                      </div>
+                    </div>
+                    <div class="card-body">
+                      <div class="row g-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">App Key</label>
+                            <input name="bkashAppKey" class="form-control form-control-sm" placeholder="App Key">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">App Secret</label>
+                            <input name="bkashAppSecret" class="form-control form-control-sm" placeholder="App Secret">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Username</label>
+                            <input name="bkashUsername" class="form-control form-control-sm" placeholder="Username">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Password</label>
+                            <input name="bkashPassword" class="form-control form-control-sm" placeholder="Password">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Callback URL</label>
+                            <input name="bkashCallbackUrl" class="form-control form-control-sm" placeholder="https://your-callback">
+                          </div>
+                        </div>
+                        <div class="col-md-6"></div>
+                      </div>
+                      <div class="d-flex justify-content-end mt-3">
+                        <button class="btn btn-sm btn-primary">Add bKash</button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              <% } %>
+
+              <% if (typeof stripeCanAdd !== 'undefined' && stripeCanAdd) { %>
+                <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
+                  <input type="hidden" name="gatewayType" value="stripe">
+                  <div class="card mb-3">
+                    <div class="card-header d-flex align-items-center gap-2">
+                      <i class="bi bi-credit-card-2-front fs-5 text-info"></i>
+                      <div>
+                        <div class="fw-bold">Stripe</div>
+                        <small class="text-muted">Not configured</small>
+                      </div>
+                    </div>
+                    <div class="card-body">
+                      <div class="row g-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Secret Key</label>
+                            <input name="stripeSecretKey" class="form-control form-control-sm" placeholder="sk_...">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Webhook Secret</label>
+                            <input name="stripeWebhookSecret" class="form-control form-control-sm" placeholder="whsec_...">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="d-flex justify-content-end mt-3">
+                        <button class="btn btn-sm btn-primary">Add Stripe</button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              <% } %>
+
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+    </div>
+  </div>
+</div>

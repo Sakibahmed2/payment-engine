@@ -1,323 +1,1015 @@
 <%- include('../layouts/header') %>
 
-<div class="d-flex">
+<style>
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* ── Layout ───────────────────────────────── */
+  .cp-page {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .cp-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  /* ── Top bar ───────────────────────────────── */
+  .cp-topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .cp-topbar-left h5 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -.01em;
+  }
+
+  .btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    transition: all .15s;
+    font-family: var(--font);
+  }
+
+  .btn-back:hover {
+    background: var(--bg);
+    color: var(--text);
+    border-color: #cbd5e1;
+  }
+
+  /* ── Scroll area ───────────────────────────── */
+  .cp-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2rem;
+  }
+
+  /* ── Two-column layout ─────────────────────── */
+  .cp-grid {
+    max-width: 100%;
+    margin: 0; /* allow full width */
+    align-items: start;
+    width: 100%;
+  }
+
+  @media (max-width: 900px) {
+    .cp-grid { grid-template-columns: 1fr; }
+    .cp-sidebar-col { display: contents; }
+  }
+
+  /* ── Card ──────────────────────────────────── */
+  .cp-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .cp-card-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cp-card-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .cp-card-icon.blue { background: var(--brand-light); color: var(--brand); }
+  .cp-card-icon.green { background: var(--success-light); color: var(--success); }
+  .cp-card-icon.purple { background: #f5f3ff; color: #7c3aed; }
+  .cp-card-icon.amber { background: var(--warn-light); color: var(--warn); }
+
+  .cp-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -.01em;
+  }
+
+  .cp-card-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .cp-card-body { padding: 1.5rem; }
+
+  /* ── Form elements ─────────────────────────── */
+  .form-group { margin-bottom: 1.1rem; }
+  .form-group:last-child { margin-bottom: 0; }
+
+  .form-label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 5px;
+    letter-spacing: .005em;
+  }
+
+  .form-label .req {
+    color: #ef4444;
+    margin-left: 2px;
+  }
+
+  .form-control, .form-select {
+    width: 100%;
+    height: 38px;
+    padding: 0 11px;
+    font-size: 13.5px;
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    appearance: none;
+  }
+
+  .form-control::placeholder { color: var(--text-muted); }
+
+  .form-control:focus, .form-select:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+  }
+
+  .form-mono {
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  .form-hint {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 600px) {
+    .form-row { grid-template-columns: 1fr; }
+  }
+
+  /* ── Gateway cards ─────────────────────────── */
+  .gateway-wrap {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 12px;
+    transition: box-shadow .2s;
+  }
+
+  .gateway-wrap:last-child { margin-bottom: 0; }
+
+  .gateway-wrap.ssl { border-top: 3px solid var(--ssl-color); }
+  .gateway-wrap.bkash { border-top: 3px solid var(--bkash-color); }
+  .gateway-wrap.stripe { border-top: 3px solid var(--stripe-color); }
+
+  .gateway-wrap.is-enabled { box-shadow: var(--shadow); }
+
+  .gateway-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .9rem 1.1rem;
+    background: var(--bg);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .gateway-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .gateway-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .gateway-badge.ssl { background: #dbeafe; color: var(--ssl-color); }
+  .gateway-badge.bkash { background: #d1fae5; color: var(--bkash-color); }
+  .gateway-badge.stripe { background: #ede9fe; color: var(--stripe-color); }
+
+  .gateway-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .gateway-status {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 100px;
+    margin-left: 6px;
+  }
+
+  .gateway-status.on { background: var(--success-light); color: var(--success); }
+  .gateway-status.off { background: #f1f5f9; color: var(--text-muted); }
+
+  .gateway-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toggle-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  /* Toggle switch */
+  .toggle-switch {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    inset: 0;
+    background: #cbd5e1;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+
+  .toggle-thumb::before {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-radius: 50%;
+    left: 3px;
+    top: 3px;
+    transition: transform .2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+
+  .toggle-switch input:checked + .toggle-thumb { background: var(--brand); }
+  .toggle-switch input:checked + .toggle-thumb::before { transform: translateX(16px); }
+
+  .gateway-body {
+    padding: 1.1rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  /* ── Add gateway picker ────────────────────── */
+  .add-gw-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px;
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    font-family: var(--font);
+    cursor: pointer;
+    transition: all .15s;
+    margin-top: 12px;
+  }
+
+  .add-gw-btn:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+    background: var(--brand-light);
+  }
+
+  .gw-picker {
+    display: none;
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    background: var(--bg);
+  }
+
+  .gw-picker-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 8px;
+  }
+
+  .gw-picker-options {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .gw-pick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: var(--font);
+    padding: 6px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px solid;
+    cursor: pointer;
+    background: var(--surface);
+    transition: all .15s;
+  }
+
+  .gw-pick-btn.ssl { color: var(--ssl-color); border-color: #bfdbfe; }
+  .gw-pick-btn.ssl:hover { background: var(--brand-light); }
+  .gw-pick-btn.bkash { color: var(--bkash-color); border-color: #a7f3d0; }
+  .gw-pick-btn.bkash:hover { background: var(--success-light); }
+  .gw-pick-btn.stripe { color: var(--stripe-color); border-color: #ddd6fe; }
+  .gw-pick-btn.stripe:hover { background: #f5f3ff; }
+
+  /* ── Sidebar sticky card ───────────────────── */
+  .sidebar-tip {
+    background: #0f172a;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    color: #e2e8f0;
+    margin-bottom: 12px;
+  }
+
+  /* ── Submit section ────────────────────────── */
+  .cp-submit-bar {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    position: sticky;
+    bottom: 0;
+  }
+
+  .btn-cancel {
+    font-size: 13.5px;
+    font-weight: 500;
+    font-family: var(--font);
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0 18px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    transition: all .15s;
+  }
+
+  .btn-cancel:hover { background: var(--bg); color: var(--text); }
+
+  .btn-create {
+    font-size: 13.5px;
+    font-weight: 600;
+    font-family: var(--font);
+    color: #fff;
+    background: var(--brand);
+    border: none;
+    padding: 0 22px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background .15s, transform .1s;
+    box-shadow: 0 1px 4px rgba(37,99,235,.3);
+  }
+
+  .btn-create:hover { background: #1d4ed8; }
+  .btn-create:active { transform: scale(.98); }
+
+  /* ── Error alert ───────────────────────────── */
+  .cp-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: 1rem;
+  }
+
+  .cp-alert.danger {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+  }
+
+  .cp-alert.info {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .d-none { display: none !important; }
+  .field-error { color: #b91c1c; font-size: 12px; margin-top:6px; }
+  .has-error .form-control { border-color: #fca5a5; box-shadow: none; }
+</style>
+
+<div class="cp-page">
   <%- include('../layouts/sidebar') %>
 
-  <div class="main-content flex-grow-1">
-    <div class="top-bar d-flex justify-content-between align-items-center px-4 py-3 bg-white border-bottom">
-      <div>
-        <h5 class="mb-0 fw-bold">Edit Project</h5>
-        <small class="text-muted">Update project settings and payment gateways</small>
+  <div class="cp-main">
+
+    <!-- Top bar -->
+    <div class="cp-topbar pt-2">
+      <div class="cp-topbar-left">
+        <h5>Edit Project</h5>
       </div>
-      <div class="d-flex gap-2">
-        <a href="/projects/<%= project._id %>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
-      </div>
+      <a href="/projects/<%= project._id %>" class="btn-back">
+        <i class="bi bi-arrow-left" style="font-size:12px;"></i> Back
+      </a>
     </div>
 
-    <div class="p-4">
-      <div class="row">
-        <div class="col-12">
-          <% if (error) { %>
-          <div class="alert alert-danger">
-            <i class="bi bi-exclamation-circle me-1"></i> <%= error %>
-          </div>
-          <% } %>
+    <form id="projectEditForm" method="POST" action="/projects/<%= project._id %>/edit">
+      <div class="cp-scroll">
 
-          <div class="card border-0 shadow-sm w-100">
-            <div class="card-body p-4">
-              <form method="POST" action="/projects/<%= project._id %>/edit">
-                <% const hasFormData = typeof formData !== 'undefined' && Object.keys(formData || {}).length > 0; %>
-                <% const showBkash = hasFormData
-                  ? (
-                      formData.bkashEnabled ||
-                      formData.bkashAppKey ||
-                      formData.bkashAppSecret ||
-                      formData.bkashUsername ||
-                      formData.bkashPassword ||
-                      formData.bkashCallbackUrl
-                    )
-                  : (project.gateways && project.gateways.bkash && project.gateways.bkash.enabled); %>
-                <% const showStripe = hasFormData
-                  ? (
-                      formData.stripeEnabled ||
-                      formData.stripeSecretKey ||
-                      formData.stripeWebhookSecret
-                    )
-                  : (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled); %>
+        <% if (error) { %>
+        <div class="cp-alert danger" style="max-width:1080px; margin: 0 auto 1rem;">
+          <i class="bi bi-exclamation-circle" style="font-size:15px; flex-shrink:0; margin-top:1px;"></i>
+          <span><%= error %></span>
+        </div>
+        <% } %>
 
-                <!-- Project Info -->
-                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-folder me-1"></i> Project Information</h6>
-                <div class="mb-3">
-                  <label for="projectName" class="form-label small fw-semibold">Project Name *</label>
+        <% const hasFormData = typeof formData !== 'undefined' && Object.keys(formData || {}).length > 0; %>
+        <% const showBkash = hasFormData
+          ? (
+              formData.bkashEnabled ||
+              formData.bkashAppKey ||
+              formData.bkashAppSecret ||
+              formData.bkashUsername ||
+              formData.bkashPassword ||
+              formData.bkashCallbackUrl
+            )
+          : (project.gateways && project.gateways.bkash && project.gateways.bkash.enabled); %>
+        <% const showStripe = hasFormData
+          ? (
+              formData.stripeEnabled ||
+              formData.stripeSecretKey ||
+              formData.stripeWebhookSecret
+            )
+          : (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled); %>
+        <% const showSsl = hasFormData
+          ? (
+              formData.sslcommerzEnabled ||
+              formData.sslStoreId ||
+              formData.sslStorePass ||
+              formData.sslPaymentApi ||
+              formData.sslValidationApi
+            )
+          : (project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.enabled); %>
+
+        <div class="cp-grid">
+
+          <div>
+            <div class="cp-card" style="margin-bottom:1rem;">
+              <div class="cp-card-header">
+                <div class="cp-card-icon blue"><i class="bi bi-folder"></i></div>
+                <div>
+                  <div class="cp-card-title">Project Information</div>
+                  <div class="cp-card-subtitle">Basic details for this project</div>
+                </div>
+              </div>
+              <div class="cp-card-body">
+                <div class="form-group">
+                  <label class="form-label" for="projectName">Project Name <span class="req">*</span></label>
                   <input type="text" class="form-control" id="projectName" name="projectName"
                     value="<%= hasFormData ? (formData.projectName || '') : (project.projectName || '') %>"
-                    placeholder="My eCommerce App" required>
+                    placeholder="e.g. My eCommerce App" required>
                 </div>
+              </div>
+            </div>
 
-                <hr class="my-4">
+            <div class="cp-card" style="margin-bottom:1rem;">
+              <div class="cp-card-header">
+                <div class="cp-card-icon green"><i class="bi bi-credit-card-2-front"></i></div>
+                <div>
+                  <div class="cp-card-title">Payment Gateways</div>
+                  <div class="cp-card-subtitle">Enable and configure your payment providers</div>
+                </div>
+              </div>
+              <div class="cp-card-body">
 
                 <!-- SSLCommerz -->
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                  <h6 class="fw-bold text-primary mb-0"><i class="bi bi-shield-lock me-1"></i> SSLCommerz</h6>
-                  <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="sslcommerzEnabled" name="sslcommerzEnabled"
-                      <%= hasFormData
-                        ? (formData.sslcommerzEnabled ? 'checked' : '')
-                        : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.enabled) ? 'checked' : '') %>>
-                    <label class="form-check-label small" for="sslcommerzEnabled">Enabled</label>
+                <div id="gateway-sslcommerz" class="gateway-wrap ssl <%= showSsl ? '' : 'd-none' %>">
+                  <div class="gateway-header" onclick="toggleGatewayBody('sslcommerz')">
+                    <div class="gateway-header-left">
+                      <div class="gateway-badge ssl"><i class="bi bi-shield-lock"></i></div>
+                      <span class="gateway-name">SSLCommerz</span>
+                      <span id="ssl-status" class="gateway-status off">Disabled</span>
+                    </div>
+                    <div class="gateway-toggle-row">
+                      <span class="toggle-label">Enable</span>
+                      <label class="toggle-switch" onclick="event.stopPropagation()">
+                        <input type="checkbox" id="sslcommerzEnabled" name="sslcommerzEnabled"
+                          <%= hasFormData ? (formData.sslcommerzEnabled ? 'checked' : '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.enabled) ? 'checked' : '') %>
+                          onchange="updateStatus('ssl', this.checked)">
+                        <span class="toggle-thumb"></span>
+                      </label>
+                    </div>
                   </div>
-                </div>
-                <div class="row g-3 mb-3">
-                  <div class="col-md-6">
-                    <label for="sslStoreId" class="form-label small fw-semibold">Store ID</label>
-                    <input type="text" class="form-control" id="sslStoreId" name="sslStoreId"
-                      value="<%= hasFormData ? (formData.sslStoreId || '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.storeId) ? project.gateways.sslcommerz.storeId : '') %>"
-                      placeholder="your_store_id">
-                  </div>
-                  <div class="col-md-6">
-                    <label for="sslStorePass" class="form-label small fw-semibold">Store Password</label>
-                    <input type="password" class="form-control" id="sslStorePass" name="sslStorePass"
-                      value="<%= hasFormData ? (formData.sslStorePass || '') : '' %>"
-                      placeholder="Leave blank to keep unchanged">
-                    <small class="text-muted">Leave blank to keep the existing password.</small>
-                  </div>
-                </div>
-                <div class="row g-3 mb-3">
-                  <div class="col-md-6">
-                    <label for="sslPaymentApi" class="form-label small fw-semibold">Payment API URL</label>
-                    <input type="url" class="form-control" id="sslPaymentApi" name="sslPaymentApi"
-                      value="<%= hasFormData ? (formData.sslPaymentApi || '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.paymentApi) ? project.gateways.sslcommerz.paymentApi : '') %>"
-                      placeholder="https://sandbox.sslcommerz.com/gwprocess/v4/api.php">
-                  </div>
-                  <div class="col-md-6">
-                    <label for="sslValidationApi" class="form-label small fw-semibold">Validation API URL</label>
-                    <input type="url" class="form-control" id="sslValidationApi" name="sslValidationApi"
-                      value="<%= hasFormData ? (formData.sslValidationApi || '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.validationApi) ? project.gateways.sslcommerz.validationApi : '') %>"
-                      placeholder="https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php">
-                  </div>
-                </div>
-
-                <hr class="my-4">
-
-                <div class="d-flex align-items-center justify-content-between">
-                  <div>
-                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-plus-circle me-1"></i> Other Gateways</h6>
-                    <small class="text-muted">Add bKash or Stripe only if you need them.</small>
-                  </div>
-                  <button type="button" id="add-gateway-btn" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-plus-lg me-1"></i> Add other
-                  </button>
-                </div>
-
-                <div id="gateway-picker" class="mt-3" style="display:none;">
-                  <div class="border rounded p-3 bg-light">
-                    <div class="small fw-semibold mb-2">Select a gateway to add:</div>
-                    <div class="d-flex gap-2 flex-wrap">
-                      <button type="button" class="btn btn-sm btn-outline-primary" data-gateway="bkash"><i class="bi bi-phone me-1"></i> bKash</button>
-                      <button type="button" class="btn btn-sm btn-outline-primary" data-gateway="stripe"><i class="bi bi-credit-card me-1"></i> Stripe</button>
+                  <div class="gateway-body" id="body-sslcommerz">
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="sslStoreId">Store ID <span class="req">*</span></label>
+                        <input type="text" class="form-control form-mono" id="sslStoreId" name="sslStoreId"
+                          value="<%= hasFormData ? (formData.sslStoreId || '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.storeId) ? project.gateways.sslcommerz.storeId : '') %>"
+                          placeholder="your_store_id">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="sslStorePass">Store Password </label>
+                        <input type="password" class="form-control form-mono" id="sslStorePass" name="sslStorePass"
+                          value="<%= hasFormData ? (formData.sslStorePass || '') : '' %>"
+                          placeholder="your_store_password">
+                        <p class="form-hint">Keep this secret safe.</p>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="sslPaymentApi">Payment API URL <span class="req">*</span></label>
+                        <input type="url" class="form-control form-mono" id="sslPaymentApi" name="sslPaymentApi"
+                          value="<%= hasFormData ? (formData.sslPaymentApi || '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.paymentApi) ? project.gateways.sslcommerz.paymentApi : '') %>"
+                          placeholder="https://sandbox.sslcommerz.com/gwprocess/v4/api.php">
+                        <p class="form-hint">Use sandbox or production endpoint.</p>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="sslValidationApi">Validation API URL <span class="req">*</span></label>
+                        <input type="url" class="form-control form-mono" id="sslValidationApi" name="sslValidationApi"
+                          value="<%= hasFormData ? (formData.sslValidationApi || '') : ((project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.validationApi) ? project.gateways.sslcommerz.validationApi : '') %>"
+                          placeholder="https://sandbox.sslcommerz.com/validator/api/...">
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div id="gateway-bkash" class="mt-3 <%= showBkash ? '' : 'd-none' %>">
-                  <!-- bKash -->
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-phone me-1"></i> bKash</h6>
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" id="bkashEnabled" name="bkashEnabled"
-                        <%= hasFormData
-                          ? (formData.bkashEnabled ? 'checked' : '')
-                          : ((project.gateways && project.gateways.bkash && project.gateways.bkash.enabled) ? 'checked' : '') %>>
-                      <label class="form-check-label small" for="bkashEnabled">Enabled</label>
+                <!-- bKash -->
+                <div id="gateway-bkash" class="gateway-wrap bkash <%= showBkash ? '' : 'd-none' %>">
+                  <div class="gateway-header" onclick="toggleGatewayBody('bkash')">
+                    <div class="gateway-header-left">
+                      <div class="gateway-badge bkash"><i class="bi bi-phone"></i></div>
+                      <span class="gateway-name">bKash</span>
+                      <span id="bkash-status" class="gateway-status off">Disabled</span>
+                    </div>
+                    <div class="gateway-toggle-row">
+                      <span class="toggle-label">Enable</span>
+                      <label class="toggle-switch" onclick="event.stopPropagation()">
+                        <input type="checkbox" id="bkashEnabled" name="bkashEnabled"
+                          <%= hasFormData ? (formData.bkashEnabled ? 'checked' : '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.enabled) ? 'checked' : '') %>
+                          onchange="updateStatus('bkash', this.checked)">
+                        <span class="toggle-thumb"></span>
+                      </label>
                     </div>
                   </div>
-                  <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                      <label for="bkashAppKey" class="form-label small fw-semibold">App Key</label>
-                      <input type="text" class="form-control" id="bkashAppKey" name="bkashAppKey"
-                        value="<%= hasFormData ? (formData.bkashAppKey || '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.appKey) ? project.gateways.bkash.appKey : '') %>"
-                        placeholder="bkash_app_key">
+                  <div class="gateway-body" id="body-bkash">
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="bkashAppKey">App Key</label>
+                        <input type="text" class="form-control form-mono" id="bkashAppKey" name="bkashAppKey"
+                          value="<%= hasFormData ? (formData.bkashAppKey || '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.appKey) ? project.gateways.bkash.appKey : '') %>"
+                          placeholder="bkash_app_key">
+                        <p class="form-hint">App Key from bKash dashboard.</p>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="bkashAppSecret">App Secret</label>
+                        <input type="password" class="form-control form-mono" id="bkashAppSecret" name="bkashAppSecret"
+                          value="<%= hasFormData ? (formData.bkashAppSecret || '') : '' %>"
+                          placeholder="bkash_app_secret">
+                        <p class="form-hint">Do not share this value.</p>
+                      </div>
                     </div>
-                    <div class="col-md-6">
-                      <label for="bkashAppSecret" class="form-label small fw-semibold">App Secret</label>
-                      <input type="password" class="form-control" id="bkashAppSecret" name="bkashAppSecret"
-                        value="<%= hasFormData ? (formData.bkashAppSecret || '') : '' %>"
-                        placeholder="Leave blank to keep unchanged">
-                      <small class="text-muted">Leave blank to keep the existing secret.</small>
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="bkashUsername">Username</label>
+                        <input type="text" class="form-control" id="bkashUsername" name="bkashUsername"
+                          value="<%= hasFormData ? (formData.bkashUsername || '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.username) ? project.gateways.bkash.username : '') %>"
+                          placeholder="bkash_username">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="bkashPassword">Password</label>
+                        <input type="password" class="form-control" id="bkashPassword" name="bkashPassword"
+                          value="<%= hasFormData ? (formData.bkashPassword || '') : '' %>"
+                          placeholder="bkash_password">
+                        <p class="form-hint">For legacy integrations.</p>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="bkashCallbackUrl">Callback URL <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                      <input type="url" class="form-control form-mono" id="bkashCallbackUrl" name="bkashCallbackUrl"
+                        value="<%= hasFormData ? (formData.bkashCallbackUrl || '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.callbackUrl) ? project.gateways.bkash.callbackUrl : '') %>"
+                        placeholder="https://your-domain.com/api/v1/payment/bkash/callback">
+                      <p class="form-hint">If empty, defaults to <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">/api/v1/payment/bkash/callback</code> via <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">SERVER_URL</code>.</p>
                     </div>
                   </div>
-                  <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                      <label for="bkashUsername" class="form-label small fw-semibold">Username</label>
-                      <input type="text" class="form-control" id="bkashUsername" name="bkashUsername"
-                        value="<%= hasFormData ? (formData.bkashUsername || '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.username) ? project.gateways.bkash.username : '') %>"
-                        placeholder="bkash_username">
-                    </div>
-                    <div class="col-md-6">
-                      <label for="bkashPassword" class="form-label small fw-semibold">Password</label>
-                      <input type="password" class="form-control" id="bkashPassword" name="bkashPassword"
-                        value="<%= hasFormData ? (formData.bkashPassword || '') : '' %>"
-                        placeholder="Leave blank to keep unchanged">
-                      <small class="text-muted">Leave blank to keep the existing password.</small>
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label for="bkashCallbackUrl" class="form-label small fw-semibold">Callback URL (optional)</label>
-                    <input type="url" class="form-control" id="bkashCallbackUrl" name="bkashCallbackUrl"
-                      value="<%= hasFormData ? (formData.bkashCallbackUrl || '') : ((project.gateways && project.gateways.bkash && project.gateways.bkash.callbackUrl) ? project.gateways.bkash.callbackUrl : '') %>"
-                      placeholder="https://your-domain.com/api/v1/payment/bkash/callback">
-                    <small class="text-muted">If empty, the engine uses <code>/api/v1/payment/bkash/callback</code> based on <code>SERVER_URL</code>.</small>
-                  </div>
-                  <hr class="my-4">
                 </div>
 
-                <div id="gateway-stripe" class="mt-3 <%= showStripe ? '' : 'd-none' %>">
-                  <!-- Stripe -->
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-credit-card me-1"></i> Stripe</h6>
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" id="stripeEnabled" name="stripeEnabled"
-                        <%= hasFormData
-                          ? (formData.stripeEnabled ? 'checked' : '')
-                          : ((project.gateways && project.gateways.stripe && project.gateways.stripe.enabled) ? 'checked' : '') %>>
-                      <label class="form-check-label small" for="stripeEnabled">Enabled</label>
+                <!-- Stripe -->
+                <div id="gateway-stripe" class="gateway-wrap stripe <%= showStripe ? '' : 'd-none' %>">
+                  <div class="gateway-header" onclick="toggleGatewayBody('stripe')">
+                    <div class="gateway-header-left">
+                      <div class="gateway-badge stripe"><i class="bi bi-credit-card"></i></div>
+                      <span class="gateway-name">Stripe</span>
+                      <span id="stripe-status" class="gateway-status off">Disabled</span>
+                    </div>
+                    <div class="gateway-toggle-row">
+                      <span class="toggle-label">Enable</span>
+                      <label class="toggle-switch" onclick="event.stopPropagation()">
+                        <input type="checkbox" id="stripeEnabled" name="stripeEnabled"
+                          <%= hasFormData ? (formData.stripeEnabled ? 'checked' : '') : ((project.gateways && project.gateways.stripe && project.gateways.stripe.enabled) ? 'checked' : '') %>
+                          onchange="updateStatus('stripe', this.checked)">
+                        <span class="toggle-thumb"></span>
+                      </label>
                     </div>
                   </div>
-                  <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                      <label for="stripeSecretKey" class="form-label small fw-semibold">Secret Key</label>
-                      <input type="password" class="form-control" id="stripeSecretKey" name="stripeSecretKey"
-                        value="<%= hasFormData ? (formData.stripeSecretKey || '') : '' %>"
-                        placeholder="Leave blank to keep unchanged">
-                      <small class="text-muted">Leave blank to keep the existing secret key.</small>
-                    </div>
-                    <div class="col-md-6">
-                      <label for="stripeWebhookSecret" class="form-label small fw-semibold">Webhook Secret (optional)</label>
-                      <input type="password" class="form-control" id="stripeWebhookSecret" name="stripeWebhookSecret"
-                        value="<%= hasFormData ? (formData.stripeWebhookSecret || '') : '' %>"
-                        placeholder="Leave blank to keep unchanged">
-                      <small class="text-muted">Leave blank to keep the existing webhook secret.</small>
+                  <div class="gateway-body" id="body-stripe">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="stripeSecretKey">Secret Key</label>
+                        <input type="password" class="form-control form-mono" id="stripeSecretKey" name="stripeSecretKey"
+                          value="<%= hasFormData ? (formData.stripeSecretKey || '') : '' %>"
+                          placeholder="sk_live_... or sk_test_...">
+                        <p class="form-hint">Use a restricted key in production.</p>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="stripeWebhookSecret">Webhook Secret <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="password" class="form-control form-mono" id="stripeWebhookSecret" name="stripeWebhookSecret"
+                          value="<%= hasFormData ? (formData.stripeWebhookSecret || '') : '' %>"
+                          placeholder="whsec_...">
+                        <p class="form-hint">Verifies incoming webhook signatures.</p>
+                      </div>
                     </div>
                   </div>
-                  <hr class="my-4">
                 </div>
 
-                <hr class="my-4">
+                <button type="button" class="add-gw-btn" id="add-gateway-btn">
+                  <i class="bi bi-plus-circle" style="font-size:14px;"></i> Add Gateway
+                </button>
 
-                <!-- Default Gateway -->
-                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-sliders me-1"></i> Default Gateway</h6>
-                <div class="mb-3">
-                  <label for="defaultGateway" class="form-label small fw-semibold">Default Gateway (optional)</label>
-                  <% const selectedDefault = hasFormData ? (formData.defaultGateway || '') : (project.defaultGateway || ''); %>
-                  <select class="form-select" id="defaultGateway" name="defaultGateway">
-                    <option value="" <%= !selectedDefault ? 'selected' : '' %>>Auto (recommended)</option>
-                    <option value="sslcommerz" <%= selectedDefault === 'sslcommerz' ? 'selected' : '' %>>SSLCommerz</option>
-                    <option value="bkash" <%= selectedDefault === 'bkash' ? 'selected' : '' %>>bKash</option>
-                    <option value="stripe" <%= selectedDefault === 'stripe' ? 'selected' : '' %>>Stripe</option>
-                  </select>
-                  <small class="text-muted">If the client doesn't send <code>gateway</code> in <code>/api/v1/payment/create</code>, this gateway is used.</small>
-                </div>
-
-                <!-- Redirect URLs -->
-                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-link-45deg me-1"></i> Redirect URLs</h6>
-                <div class="mb-3">
-                  <label for="successUrl" class="form-label small fw-semibold">Success URL *</label>
-                  <input type="url" class="form-control" id="successUrl" name="successUrl"
-                    value="<%= hasFormData ? (formData.successUrl || '') : (project.successUrl || '') %>"
-                    placeholder="https://yourapp.com/payment/success" required>
-                </div>
-                <div class="mb-3">
-                  <label for="failUrl" class="form-label small fw-semibold">Fail URL *</label>
-                  <input type="url" class="form-control" id="failUrl" name="failUrl"
-                    value="<%= hasFormData ? (formData.failUrl || '') : (project.failUrl || '') %>"
-                    placeholder="https://yourapp.com/payment/fail" required>
-                </div>
-                <div class="mb-3">
-                  <label for="cancelUrl" class="form-label small fw-semibold">Cancel URL *</label>
-                  <input type="url" class="form-control" id="cancelUrl" name="cancelUrl"
-                    value="<%= hasFormData ? (formData.cancelUrl || '') : (project.cancelUrl || '') %>"
-                    placeholder="https://yourapp.com/payment/cancel" required>
+                <div class="gw-picker" id="gateway-picker">
+                  <div class="gw-picker-label">Choose a gateway</div>
+                  <div class="gw-picker-options">
+                    <button type="button" class="gw-pick-btn ssl" data-gateway="sslcommerz">
+                      <i class="bi bi-shield-lock"></i> SSLCommerz
+                    </button>
+                    <button type="button" class="gw-pick-btn bkash" data-gateway="bkash">
+                      <i class="bi bi-phone"></i> bKash
+                    </button>
+                    <button type="button" class="gw-pick-btn stripe" data-gateway="stripe">
+                      <i class="bi bi-credit-card"></i> Stripe
+                    </button>
+                  </div>
                 </div>
 
-                <div class="d-grid">
-                  <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save me-1"></i> Save Changes
-                  </button>
-                </div>
-              </form>
+              </div>
             </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+
+              <div class="cp-card">
+                <div class="cp-card-header">
+                  <div class="cp-card-icon amber"><i class="bi bi-sliders"></i></div>
+                  <div>
+                    <div class="cp-card-title">Default Gateway</div>
+                    <div class="cp-card-subtitle">Fallback when none is specified</div>
+                  </div>
+                </div>
+                <div class="cp-card-body">
+                  <div class="form-group">
+                    <label class="form-label" for="defaultGateway">Gateway</label>
+                    <% const selectedDefault = hasFormData ? (formData.defaultGateway || '') : (project.defaultGateway || ''); %>
+                    <select class="form-select" id="defaultGateway" name="defaultGateway">
+                      <option value="" <%= !selectedDefault ? 'selected' : '' %>>Auto (recommended)</option>
+                      <option value="sslcommerz" <%= selectedDefault === 'sslcommerz' ? 'selected' : '' %>>SSLCommerz</option>
+                      <option value="bkash" <%= selectedDefault === 'bkash' ? 'selected' : '' %>>bKash</option>
+                      <option value="stripe" <%= selectedDefault === 'stripe' ? 'selected' : '' %>>Stripe</option>
+                    </select>
+                    <p class="form-hint">Used when <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 4px; border-radius:3px;">gateway</code> is not sent in the API request.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cp-card">
+                <div class="cp-card-header">
+                  <div class="cp-card-icon purple"><i class="bi bi-link-45deg"></i></div>
+                  <div>
+                    <div class="cp-card-title">Redirect URLs</div>
+                    <div class="cp-card-subtitle">Post-payment destinations</div>
+                  </div>
+                </div>
+                <div class="cp-card-body">
+                  <div class="form-group">
+                    <label class="form-label" for="successUrl">Success URL <span class="req">*</span></label>
+                    <input type="url" class="form-control" id="successUrl" name="successUrl"
+                      value="<%= hasFormData ? (formData.successUrl || '') : (project.successUrl || '') %>"
+                      placeholder="https://yourapp.com/payment/success" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="failUrl">Fail URL <span class="req">*</span></label>
+                    <input type="url" class="form-control" id="failUrl" name="failUrl"
+                      value="<%= hasFormData ? (formData.failUrl || '') : (project.failUrl || '') %>"
+                      placeholder="https://yourapp.com/payment/fail" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cancelUrl">Cancel URL <span class="req">*</span></label>
+                    <input type="url" class="form-control" id="cancelUrl" name="cancelUrl"
+                      value="<%= hasFormData ? (formData.cancelUrl || '') : (project.cancelUrl || '') %>"
+                      placeholder="https://yourapp.com/payment/cancel" required>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
           </div>
-
-          <script>
-            (function() {
-              function isVisible(el) {
-                if (!el) return false;
-                return window.getComputedStyle(el).display !== 'none';
-              }
-
-              function updateGatewayPicker() {
-                var bkashWrap = document.getElementById('gateway-bkash');
-                var stripeWrap = document.getElementById('gateway-stripe');
-                var addBtn = document.getElementById('add-gateway-btn');
-                var picker = document.getElementById('gateway-picker');
-
-                var bkashAdded = isVisible(bkashWrap);
-                var stripeAdded = isVisible(stripeWrap);
-
-                var optBkash = document.querySelector('[data-gateway="bkash"]');
-                var optStripe = document.querySelector('[data-gateway="stripe"]');
-
-                if (optBkash) optBkash.classList.toggle('d-none', bkashAdded);
-                if (optStripe) optStripe.classList.toggle('d-none', stripeAdded);
-
-                var hasRemaining = !(bkashAdded && stripeAdded);
-                if (addBtn) addBtn.classList.toggle('d-none', !hasRemaining);
-
-                if (!hasRemaining && picker) {
-                  picker.style.display = 'none';
-                }
-              }
-
-              function addGateway(name) {
-                var wrap = document.getElementById('gateway-' + name);
-                if (wrap) {
-                  wrap.classList.remove('d-none');
-                }
-
-                var enabled = document.getElementById(name + 'Enabled');
-                if (enabled) {
-                  enabled.checked = true;
-                }
-
-                var picker = document.getElementById('gateway-picker');
-                if (picker) picker.style.display = 'none';
-
-                updateGatewayPicker();
-              }
-
-              var addBtn = document.getElementById('add-gateway-btn');
-              var picker = document.getElementById('gateway-picker');
-              if (addBtn && picker) {
-                addBtn.addEventListener('click', function() {
-                  updateGatewayPicker();
-                  picker.style.display = isVisible(picker) ? 'none' : 'block';
-                });
-              }
-
-              document.querySelectorAll('[data-gateway]').forEach(function(btn) {
-                btn.addEventListener('click', function() {
-                  var gw = btn.getAttribute('data-gateway');
-                  if (gw) addGateway(gw);
-                });
-              });
-
-              updateGatewayPicker();
-            })();
-          </script>
         </div>
       </div>
-    </div>
+
+      <div class="cp-submit-bar">
+        <a href="/projects" class="btn-cancel">Cancel</a>
+        <button type="submit" class="btn-create">
+          <i class="bi bi-save me-1"></i> Save Changes
+        </button>
+      </div>
+    </form>
+
   </div>
 </div>
+
+<script>
+(function() {
+  function isVisible(el) {
+    return el && !el.classList.contains('d-none');
+  }
+
+  function updateStatus(name, enabled) {
+    var el = document.getElementById(name + '-status');
+    if (!el) return;
+    if (enabled) {
+      el.textContent = 'Enabled';
+      el.className = 'gateway-status on';
+    } else {
+      el.textContent = 'Disabled';
+      el.className = 'gateway-status off';
+    }
+  }
+
+  function toggleGatewayBody(name) {
+    var body = document.getElementById('body-' + name);
+    if (!body) return;
+    body.style.display = body.style.display === 'none' ? '' : 'none';
+  }
+
+  function updateGatewayPicker() {
+    var names = ['sslcommerz', 'bkash', 'stripe'];
+    var allVisible = names.every(function(n) {
+      return isVisible(document.getElementById('gateway-' + n));
+    });
+
+    names.forEach(function(n) {
+      var btn = document.querySelector('[data-gateway="' + n + '"]');
+      var wrap = document.getElementById('gateway-' + n);
+      if (btn) btn.classList.toggle('d-none', isVisible(wrap));
+    });
+
+    var addBtn = document.getElementById('add-gateway-btn');
+    if (addBtn) addBtn.classList.toggle('d-none', allVisible);
+  }
+
+  function addGateway(name) {
+    var wrap = document.getElementById('gateway-' + name);
+    if (wrap) wrap.classList.remove('d-none');
+    var enabled = document.getElementById(name + 'Enabled');
+    if (enabled) {
+      enabled.checked = true;
+      updateStatus(name === 'sslcommerz' ? 'ssl' : name, true);
+    }
+    var picker = document.getElementById('gateway-picker');
+    if (picker) picker.style.display = 'none';
+    updateGatewayPicker();
+  }
+
+  function toggleRequired(enabledId, fieldIds) {
+    var enabled = document.getElementById(enabledId);
+    if (!enabled) return;
+    var update = function() {
+      var on = enabled.checked;
+      fieldIds.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (on) el.setAttribute('required', 'required');
+        else el.removeAttribute('required');
+      });
+    };
+    enabled.addEventListener('change', update);
+    update();
+  }
+
+  var addBtn = document.getElementById('add-gateway-btn');
+  var picker = document.getElementById('gateway-picker');
+  if (addBtn && picker) {
+    addBtn.addEventListener('click', function() {
+      updateGatewayPicker();
+      picker.style.display = picker.style.display === 'block' ? 'none' : 'block';
+    });
+  }
+
+  document.querySelectorAll('[data-gateway]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      addGateway(btn.getAttribute('data-gateway'));
+    });
+  });
+
+  // On edit page, secret fields should be optional (leave blank to keep existing)
+  toggleRequired('sslcommerzEnabled', ['sslStoreId', 'sslPaymentApi', 'sslValidationApi']);
+  toggleRequired('bkashEnabled', ['bkashAppKey']);
+  toggleRequired('stripeEnabled', []); // stripe secret can be left blank on edit
+
+  ['ssl', 'bkash', 'stripe'].forEach(function(name) {
+    var id = name === 'ssl' ? 'sslcommerzEnabled' : (name === 'bkash' ? 'bkashEnabled' : 'stripeEnabled');
+    var el = document.getElementById(id);
+    if (el) updateStatus(name === 'ssl' ? 'ssl' : name, el.checked);
+  });
+
+  updateGatewayPicker();
+
+  // Validation and field error helpers (same as create)
+  function clearFieldError(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var wrapper = el.closest('.form-group') || el.parentElement;
+    if (!wrapper) return;
+    wrapper.classList.remove('has-error');
+    var err = wrapper.querySelector('.field-error');
+    if (err) err.remove();
+  }
+
+  function setFieldError(id, msg) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var wrapper = el.closest('.form-group') || el.parentElement;
+    if (!wrapper) return;
+    wrapper.classList.add('has-error');
+    var existing = wrapper.querySelector('.field-error');
+    if (existing) existing.textContent = msg;
+    else {
+      var span = document.createElement('div');
+      span.className = 'field-error';
+      span.textContent = msg;
+      wrapper.appendChild(span);
+    }
+  }
+
+  function clearAllFieldErrors() {
+    document.querySelectorAll('.has-error').forEach(function(w){ w.classList.remove('has-error'); });
+    document.querySelectorAll('.field-error').forEach(function(e){ e.remove(); });
+    var top = document.getElementById('form-top-error'); if (top) top.remove();
+  }
+
+  function showTopError(msg) {
+    clearTopError();
+    var container = document.querySelector('.cp-scroll');
+    if (!container) return;
+    var div = document.createElement('div');
+    div.id = 'form-top-error';
+    div.className = 'cp-alert danger';
+    div.style.maxWidth = '100%';
+    div.style.margin = '0 0 1rem 0';
+    div.innerHTML = '<i class="bi bi-exclamation-circle" style="font-size:15px; margin-right:8px;"></i>' + msg;
+    container.insertBefore(div, container.firstChild);
+  }
+
+  function clearTopError() { var t = document.getElementById('form-top-error'); if (t) t.remove(); }
+
+  var form = document.getElementById('projectEditForm');
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      clearAllFieldErrors();
+      var errors = [];
+      var projectName = document.getElementById('projectName');
+      if (!projectName || !projectName.value.trim()) {
+        setFieldError('projectName', 'Project name is required');
+        errors.push('Project name is required');
+      }
+
+      ['successUrl','failUrl','cancelUrl'].forEach(function(id){
+        var el = document.getElementById(id);
+        if (el && !el.value.trim()) { setFieldError(id, 'This URL is required'); errors.push(id + ' required'); }
+      });
+
+      var sslEnabled = document.getElementById('sslcommerzEnabled') && document.getElementById('sslcommerzEnabled').checked;
+      if (sslEnabled) {
+        ['sslStoreId','sslPaymentApi','sslValidationApi'].forEach(function(id){
+          var el = document.getElementById(id);
+          if (el && !el.value.trim()) { setFieldError(id, 'Required for SSLCommerz'); errors.push(id + ' required'); }
+        });
+      }
+
+      var bkashEnabled = document.getElementById('bkashEnabled') && document.getElementById('bkashEnabled').checked;
+      if (bkashEnabled) {
+        ['bkashAppKey'].forEach(function(id){
+          var el = document.getElementById(id);
+          if (el && !el.value.trim()) { setFieldError(id, 'Required for bKash'); errors.push(id + ' required'); }
+        });
+      }
+
+      // Stripe secret is optional on edit; do not block submit if left empty.
+
+      if (errors.length) {
+        e.preventDefault();
+        showTopError('Please fix the highlighted errors before submitting.');
+        var first = document.querySelector('.field-error');
+        if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return false;
+      }
+    });
+  }
+})();
+</script>
 
 <%- include('../layouts/footer') %>

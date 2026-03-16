@@ -158,58 +158,52 @@ router.post(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      const {
-        projectName,
-        // SSLCommerz
-        sslcommerzEnabled,
-        sslStoreId,
-        sslStorePass,
-        sslPaymentApi,
-        sslValidationApi,
-        // bKash
-        bkashEnabled,
-        bkashAppKey,
-        bkashAppSecret,
-        bkashUsername,
-        bkashPassword,
-        bkashCallbackUrl,
-        // Stripe
-        stripeEnabled,
-        stripeSecretKey,
-        stripeWebhookSecret,
-        defaultGateway,
-        successUrl,
-        failUrl,
-        cancelUrl,
-      } = req.body;
+      const body = req.body || {};
+      const projectName = body.projectName;
+      const defaultGateway = body.defaultGateway;
+      const successUrl = body.successUrl;
+      const failUrl = body.failUrl;
+      const cancelUrl = body.cancelUrl;
+
+      // Support both nested `gateways` (from modern form) and legacy flat fields
+      const gw = body.gateways || {};
+      const ssl = gw.sslcommerz || {};
+      const bk = gw.bkash || {};
+      const st = gw.stripe || {};
+
+      const parseEnabled = (v: any) => v === "on" || v === true || v === "true";
 
       const gateways: any = {
         sslcommerz: {
-          enabled: sslcommerzEnabled === "on" || sslcommerzEnabled === true,
-          storeId: sslStoreId,
-          storePass: sslStorePass,
-          paymentApi: sslPaymentApi,
-          validationApi: sslValidationApi,
+          enabled:
+            parseEnabled(ssl.enabled) || parseEnabled(body.sslcommerzEnabled),
+          storeId: ssl.storeId ?? body.sslStoreId,
+          storePass: ssl.storePass ?? body.sslStorePass,
+          paymentApi: ssl.paymentApi ?? body.sslPaymentApi,
+          validationApi: ssl.validationApi ?? body.sslValidationApi,
         },
         bkash: {
-          enabled: bkashEnabled === "on" || bkashEnabled === true,
-          appKey: bkashAppKey,
-          appSecret: bkashAppSecret,
-          username: bkashUsername,
-          password: bkashPassword,
-          callbackUrl: bkashCallbackUrl,
+          enabled: parseEnabled(bk.enabled) || parseEnabled(body.bkashEnabled),
+          appKey: bk.appKey ?? body.bkashAppKey,
+          appSecret: bk.appSecret ?? body.bkashAppSecret,
+          username: bk.username ?? body.bkashUsername,
+          password: bk.password ?? body.bkashPassword,
+          callbackUrl: bk.callbackUrl ?? body.bkashCallbackUrl,
         },
         stripe: {
-          enabled: stripeEnabled === "on" || stripeEnabled === true,
-          secretKey: stripeSecretKey,
-          webhookSecret: stripeWebhookSecret,
+          enabled: parseEnabled(st.enabled) || parseEnabled(body.stripeEnabled),
+          secretKey: st.secretKey ?? body.stripeSecretKey,
+          webhookSecret: st.webhookSecret ?? body.stripeWebhookSecret,
         },
       };
 
-      // If SSLCommerz was previously required, default-enable when fields present
+      // If SSLCommerz fields provided as legacy fields, ensure it's enabled
       if (
         gateways.sslcommerz.enabled !== true &&
-        (sslStoreId || sslStorePass || sslPaymentApi || sslValidationApi)
+        (gateways.sslcommerz.storeId ||
+          gateways.sslcommerz.storePass ||
+          gateways.sslcommerz.paymentApi ||
+          gateways.sslcommerz.validationApi)
       ) {
         gateways.sslcommerz.enabled = true;
       }
@@ -578,6 +572,99 @@ router.post(
       res.redirect(`/projects/${req.params.id}`);
     } catch {
       res.redirect("/projects?error=Failed to update project status");
+    }
+  },
+);
+
+router.post(
+  "/projects/:id/gateways",
+  sessionAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const { gatewayType } = req.body as any;
+
+      const project = await Project.findById(req.params.id).select(
+        [
+          "+gateways.sslcommerz.storePass",
+          "+gateways.bkash.appSecret",
+          "+gateways.bkash.password",
+          "+gateways.stripe.secretKey",
+          "+gateways.stripe.webhookSecret",
+        ].join(" "),
+      );
+
+      if (!project) {
+        return res.render("pages/error", {
+          title: "Not Found",
+          errorCode: 404,
+          errorMessage: "Project not found.",
+          admin: req.session.admin,
+        });
+      }
+
+      project.gateways = project.gateways || ({} as any);
+
+      if (gatewayType === "sslcommerz") {
+        const storeId = (req.body.sslStoreId || "").trim();
+        const storePass = (req.body.sslStorePass || "").trim();
+        const paymentApi = (req.body.sslPaymentApi || "").trim();
+        const validationApi = (req.body.sslValidationApi || "").trim();
+
+        if (!storeId || !storePass || !paymentApi || !validationApi) {
+          throw new Error("All SSLCommerz fields are required");
+        }
+
+        project.gateways.sslcommerz = {
+          enabled: true,
+          storeId,
+          storePass,
+          paymentApi,
+          validationApi,
+        } as any;
+      } else if (gatewayType === "bkash") {
+        const appKey = (req.body.bkashAppKey || "").trim();
+        const appSecret = (req.body.bkashAppSecret || "").trim();
+        const username = (req.body.bkashUsername || "").trim();
+        const password = (req.body.bkashPassword || "").trim();
+        const callbackUrl = (req.body.bkashCallbackUrl || "").trim();
+
+        if (!appKey || !appSecret || !username || !password) {
+          throw new Error(
+            "bKash App Key, Secret, Username and Password are required",
+          );
+        }
+
+        project.gateways.bkash = {
+          enabled: true,
+          appKey,
+          appSecret,
+          username,
+          password,
+          callbackUrl: callbackUrl || undefined,
+        } as any;
+      } else if (gatewayType === "stripe") {
+        const secretKey = (req.body.stripeSecretKey || "").trim();
+        const webhookSecret = (req.body.stripeWebhookSecret || "").trim();
+
+        if (!secretKey) {
+          throw new Error("Stripe Secret Key is required");
+        }
+
+        project.gateways.stripe = {
+          enabled: true,
+          secretKey,
+          webhookSecret: webhookSecret || undefined,
+        } as any;
+      } else {
+        throw new Error("Invalid gateway type");
+      }
+
+      await project.save();
+      res.redirect(`/projects/${req.params.id}`);
+    } catch (e: any) {
+      res.redirect(
+        `/projects/${req.params.id}?error=${encodeURIComponent(e?.message || "Failed to add gateway")}`,
+      );
     }
   },
 );
