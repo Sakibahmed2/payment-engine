@@ -20,6 +20,11 @@
         <i class="bi bi-cash-stack me-2"></i> Payments
       </a>
     </li>
+    <li>
+      <a href="/gateway-test" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'Gateway Test' ? 'active' : '' %>">
+        <i class="bi bi-check2-circle me-2"></i> Gateway Test
+      </a>
+    </li>
     <% if (typeof admin !== 'undefined' && admin && admin.role === 'super_admin') { %>
     <li>
       <a href="/admins" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'Admin Management' ? 'active' : '' %>">

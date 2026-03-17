@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { Project } from "../modules/project/project.model";
 import { Transaction } from "../modules/transaction/transaction.model";
 import { Types } from "mongoose";
+import { GatewayFactory } from "../modules/gateway/gateway.factory";
 import {
   sessionAuth,
   superAdminOnly,
@@ -795,6 +796,75 @@ router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
     });
   }
 });
+
+// Gateway testing interface for admins to quickly verify configured gateways
+router.get(
+  "/gateway-test",
+  sessionAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const projects = await Project.find()
+        .select("projectName projectId gateways")
+        .lean();
+
+      res.render("pages/gateway-test", {
+        title: "Gateway Test",
+        admin: req.session.admin,
+        projects,
+        testResult: null,
+        error: null,
+      });
+    } catch (e: any) {
+      res.render("pages/error", {
+        title: "Error",
+        errorCode: 500,
+        errorMessage: e?.message || "Failed to load gateway test.",
+        admin: req.session.admin,
+      });
+    }
+  },
+);
+
+router.post(
+  "/gateway-test/create",
+  sessionAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const { projectId, amount, customerName, customerEmail, customerPhone } =
+        req.body as any;
+      if (!projectId) throw new Error("Project is required");
+      const project = await Project.findById(projectId).select(
+        "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey",
+      );
+      if (!project) throw new Error("Project not found");
+
+      const input = {
+        amount: parseFloat(amount) || 1,
+        currency: "BDT",
+        customerName: customerName || "Test User",
+        customerEmail: customerEmail || "test@example.com",
+        customerPhone: customerPhone || "01700000000",
+      } as any;
+
+      const created = await PaymentService.createPayment(input, project as any);
+
+      // Redirect admin to the checkout page so they can pick gateway and complete payment
+      return res.redirect(created.checkoutUrl);
+    } catch (e: any) {
+      const projects = await Project.find()
+        .select("projectName projectId gateways")
+        .lean();
+
+      res.render("pages/gateway-test", {
+        title: "Gateway Test",
+        admin: req.session.admin,
+        projects,
+        testResult: null,
+        error: e?.message || "Failed to create test payment",
+      });
+    }
+  },
+);
 
 // ** Admin Management (super_admin only) **
 
