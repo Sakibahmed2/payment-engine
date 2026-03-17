@@ -19,9 +19,6 @@ const sanitizeGatewayData = (raw: any) => {
 };
 
 const createPayment = async (input: CreatePaymentInput, project: IProject) => {
-  const gatewayName = (input.gateway ??
-    project.defaultGateway ??
-    "sslcommerz") as GatewayName;
   const transactionId = input.transactionId ?? generateTransactionId();
   const baseUrl = process.env.SERVER_URL;
 
@@ -29,49 +26,82 @@ const createPayment = async (input: CreatePaymentInput, project: IProject) => {
     throw new AppError(500, "SERVER_URL is not configured");
   }
 
-  const gateway = GatewayFactory.getGateway(gatewayName, project);
-
-  // Create pending transaction first (idempotency guard on unique transactionId)
-  await Transaction.create({
-    transactionId,
+  // Return pending payload (no DB persistence). Controller will store in session.
+  const pendingPayload = {
+    tempId: transactionId,
     projectId: project.projectId,
-    gateway: gatewayName,
     amount: input.amount,
     currency: input.currency ?? "BDT",
-    status: "pending",
     customerName: input.customerName,
     customerEmail: input.customerEmail,
     customerPhone: input.customerPhone,
+    raw: input,
+  };
+  // Persist the transaction immediately with `pending` status.
+  await Transaction.create({
+    transactionId: pendingPayload.tempId,
+    projectId: pendingPayload.projectId,
+    amount: pendingPayload.amount,
+    currency: pendingPayload.currency,
+    status: "pending",
+    customerName: pendingPayload.customerName as string,
+    customerEmail: pendingPayload.customerEmail as string,
+    customerPhone: pendingPayload.customerPhone as string,
+    paymentData: {},
   });
+
+  return {
+    transactionId,
+    checkoutUrl: `${baseUrl}/checkout/${transactionId}`,
+  } as any;
+};
+
+// Initialize a previously-created pending transaction with a chosen gateway
+const initializeGatewayForTransaction = async (
+  transactionId: string,
+  gatewayName: GatewayName,
+) => {
+  const tx = await Transaction.findOne({ transactionId });
+  if (!tx) throw new AppError(404, "Transaction not found");
+  if (tx.status !== "pending")
+    throw new AppError(400, "Transaction already finalised");
+
+  const project = await Project.findOne({ projectId: tx.projectId }).select(
+    "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey",
+  );
+  if (!project) throw new AppError(404, "Project not found");
+
+  const gateway = GatewayFactory.getGateway(gatewayName, project as any);
+  const baseUrl = process.env.SERVER_URL;
+  if (!baseUrl) throw new AppError(500, "SERVER_URL is not configured");
 
   let init: any;
 
   if (gatewayName === "sslcommerz") {
     init = await gateway.createPayment({
-      amount: input.amount,
-      transactionId,
-      // Backend callbacks auto-generated
+      amount: tx.amount,
+      transactionId: tx.transactionId,
       successUrl: `${baseUrl}/api/v1/payment/success`,
       failUrl: `${baseUrl}/api/v1/payment/fail`,
       cancelUrl: `${baseUrl}/api/v1/payment/cancel`,
-      customerName: input.customerName,
-      customerEmail: input.customerEmail,
-      customerPhone: input.customerPhone,
+      customerName: tx.customerName,
+      customerEmail: tx.customerEmail,
+      customerPhone: tx.customerPhone,
     });
   } else if (gatewayName === "bkash") {
     init = await gateway.createPayment({
-      amount: input.amount,
-      currency: (input.currency ?? "BDT").toUpperCase(),
-      transactionId,
+      amount: tx.amount,
+      currency: (tx.currency ?? "BDT").toUpperCase(),
+      transactionId: tx.transactionId,
     });
   } else if (gatewayName === "stripe") {
     init = await gateway.createPayment({
-      amount: input.amount,
-      currency: (input.currency ?? "BDT").toUpperCase(),
-      transactionId,
+      amount: tx.amount,
+      currency: (tx.currency ?? "BDT").toUpperCase(),
+      transactionId: tx.transactionId,
       projectId: project.projectId,
-      successUrl: `${project.successUrl}?transactionId=${transactionId}`,
-      cancelUrl: `${project.cancelUrl}?transactionId=${transactionId}`,
+      successUrl: `${project.successUrl}?transactionId=${tx.transactionId}`,
+      cancelUrl: `${project.cancelUrl}?transactionId=${tx.transactionId}`,
     });
   }
 
@@ -80,16 +110,12 @@ const createPayment = async (input: CreatePaymentInput, project: IProject) => {
   }
 
   const sanitizedGateway = sanitizeGatewayData(init.data);
-
   await Transaction.updateOne(
     { transactionId, status: "pending" },
-    { paymentData: sanitizedGateway },
+    { paymentData: sanitizedGateway, gateway: gatewayName },
   );
 
-  return {
-    transactionId,
-    gatewayUrl: init.gatewayUrl,
-  };
+  return { transactionId, gatewayUrl: init.gatewayUrl };
 };
 
 // sslcommerz callback handlers
@@ -463,4 +489,5 @@ export const PaymentService = {
   getPaymentsByProject,
   getPaymentByTransactionId,
   getPaymentsWithFilters,
+  initializeGatewayForTransaction,
 };

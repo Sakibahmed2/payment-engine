@@ -9,7 +9,6 @@ const transactionSchema = new Schema<ITransaction>(
     gateway: {
       type: String,
       enum: ["sslcommerz", "bkash", "stripe"],
-      required: true,
       index: true,
     },
 

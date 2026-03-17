@@ -26,6 +26,94 @@ router.get("/docs", (req: Request, res: Response) => {
   res.render("pages/docs", { title: "Documentation - Payment Engine" });
 });
 
+// Checkout page for end users to pick a gateway for a pending transaction
+router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
+  try {
+    const transactionId = req.params.transactionId as string;
+    const tx = await Transaction.findOne({ transactionId }).lean();
+
+    if (!tx) {
+      return res.render("pages/error", {
+        title: "Not Found",
+        errorCode: 404,
+        errorMessage: "Transaction not found.",
+        admin: req.session?.admin,
+      });
+    }
+
+    const project = await Project.findOne({
+      projectId: tx.projectId,
+    })
+      .select("projectName projectId gateways successUrl failUrl cancelUrl")
+      .lean();
+
+    if (!project) {
+      return res.render("pages/error", {
+        title: "Not Found",
+        errorCode: 404,
+        errorMessage: "Project not found.",
+        admin: req.session?.admin,
+      });
+    }
+
+    const enabled: string[] = [];
+    if (project.gateways?.sslcommerz?.enabled) enabled.push("sslcommerz");
+    if (project.gateways?.bkash?.enabled) enabled.push("bkash");
+    if (project.gateways?.stripe?.enabled) enabled.push("stripe");
+
+    res.render("pages/checkout", {
+      title: "Checkout",
+      transaction: tx,
+      project,
+      gateways: enabled,
+      isPending: tx.status === "pending",
+    });
+  } catch (e: any) {
+    console.error("Checkout load error:", e);
+    res.render("pages/error", {
+      title: "Error",
+      errorCode: 500,
+      errorMessage: e?.message || "Failed to load checkout.",
+      admin: req.session?.admin,
+    });
+  }
+});
+
+// Endpoint to initialize a chosen gateway for an existing transaction
+router.post(
+  "/checkout/:transactionId/pay",
+  async (req: Request, res: Response) => {
+    try {
+      const transactionId = req.params.transactionId as string;
+      const { gateway } = req.body as any;
+      if (!gateway) return res.redirect(`/checkout/${transactionId}`);
+
+      // Ensure the Transaction exists and is pending
+      const tx = await Transaction.findOne({ transactionId }).lean();
+      if (!tx) {
+        throw new Error("Payment request not found or expired");
+      }
+      if (tx.status !== "pending") {
+        throw new Error("Transaction already finalised");
+      }
+
+      const init = await PaymentService.initializeGatewayForTransaction(
+        transactionId,
+        gateway,
+      );
+      // Redirect the user to the gateway URL
+      res.redirect(init.gatewayUrl);
+    } catch (e: any) {
+      res.render("pages/error", {
+        title: "Error",
+        errorCode: 400,
+        errorMessage: e?.message || "Failed to start payment.",
+        admin: req.session?.admin,
+      });
+    }
+  },
+);
+
 router.get("/login", (req: Request, res: Response) => {
   if (req.session?.admin) {
     return res.redirect("/dashboard");

@@ -9,6 +9,12 @@ const createPayment = catchAsync(async (req: Request, res: Response) => {
 
   const result = await PaymentService.createPayment(req.body, project);
 
+  // If API returned a checkout URL and this is an HTML form submit, redirect user
+  const acceptsHtml = (req.headers.accept || "").includes("text/html");
+  if (result?.checkoutUrl && acceptsHtml) {
+    return res.redirect(result.checkoutUrl);
+  }
+
   sendResponse(res, {
     statusCode: 200,
     success: true,
