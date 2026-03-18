@@ -8,15 +8,18 @@
       <span class="fw-bold">PayEngine</span>
     </a>
     <button
-      class="navbar-toggler"
+      class="navbar-toggler d-lg-none"
       type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#navbarNav"
+      id="landingNavToggle"
+      aria-label="Toggle navigation"
+      aria-controls="landingMobileNav"
+      aria-expanded="false"
     >
       <span class="navbar-toggler-icon"></span>
     </button>
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
+
+    <div class="d-none d-lg-block">
+      <ul class="navbar-nav ms-auto landing-nav-links">
         <li class="nav-item">
           <a class="nav-link" href="#features">Features</a>
         </li>
@@ -40,6 +43,46 @@
     </div>
   </div>
 </nav>
+
+<div id="landingNavBackdrop" class="landing-nav-backdrop" aria-hidden="true"></div>
+<aside id="landingMobileNav" class="landing-mobile-nav" aria-hidden="true">
+  <div class="d-flex align-items-center justify-content-between mb-4">
+    <a class="navbar-brand d-flex align-items-center mb-0" href="/" style="color: lightgray;">
+      <i class="bi bi-credit-card-2-front-fill fs-4 me-2"></i>
+      <span class="fw-bold">PayEngine</span>
+    </a>
+    <button
+      id="landingNavClose"
+      type="button"
+      class="btn btn-outline-light btn-sm"
+      aria-label="Close navigation"
+    >
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <ul class="navbar-nav landing-mobile-nav-links">
+    <li class="nav-item">
+      <a class="nav-link" href="#features">Features</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="#how-it-works">How It Works</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="#security">Security</a>
+    </li>
+    <li class="nav-item"><a class="nav-link" href="/docs">Docs</a></li>
+    <% if(isLoggedIn) { %>
+      <li class="nav-item">
+        <a class="nav-link" href="/dashboard">Dashboard</a>
+      </li>
+    <% } else { %>
+      <li class="nav-item">
+        <a class="nav-link" href="/login">Login</a>
+      </li>
+    <% } %>
+  </ul>
+</aside>
 
 <!-- Hero -->
 <section class="hero-section text-white d-flex align-items-center pb-5 pb-md-0">

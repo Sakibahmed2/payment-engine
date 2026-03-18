@@ -44,6 +44,56 @@ body {
   z-index: 10;
 }
 
+.landing-nav-links .nav-link,
+.landing-mobile-nav-links .nav-link {
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 500;
+}
+
+.landing-nav-links .nav-link:hover,
+.landing-mobile-nav-links .nav-link:hover {
+  color: #ffffff;
+}
+
+.landing-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  z-index: 1040;
+}
+
+.landing-nav-backdrop.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.landing-mobile-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(82vw, 320px);
+  min-height: 100dvh;
+  background: linear-gradient(180deg, #0d1f45 0%, #0a3d91 100%);
+  transform: translateX(-100%);
+  transition: transform 0.28s ease;
+  z-index: 1050;
+  padding: 20px 18px;
+}
+
+.landing-mobile-nav.show {
+  transform: translateX(0);
+}
+
+body.landing-nav-open {
+  overflow: hidden;
+}
+
 .hero-section {
   background: linear-gradient(135deg, #0d6efd 0%, #0a3d91 100%);
   min-height: 100vh;
@@ -64,6 +114,44 @@ body {
   height: 100vh;
   overflow-y: auto;
   transition: transform 0.3s;
+}
+
+.sidebar-mobile-toggle {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 110;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease,
+    transform 0.2s ease;
+}
+
+body.sidebar-open .sidebar-mobile-toggle {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px);
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  z-index: 99;
+}
+
+.sidebar-backdrop.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .sidebar .nav-link {
@@ -141,16 +229,37 @@ body {
 
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 991.98px) {
+  .landing-mobile-nav-links .nav-link {
+    padding: 12px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  }
+
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
+    bottom: 0;
     z-index: 100;
     transform: translateX(-100%);
+    width: min(82vw, 300px);
+    min-height: 100dvh;
+    height: 100dvh;
   }
 
   .sidebar.show {
     transform: translateX(0);
+  }
+
+  body.sidebar-open {
+    overflow: hidden;
+  }
+
+  .top-bar {
+    padding-left: 64px !important;
+  }
+
+  .main-content {
+    width: 100%;
   }
 }
 
