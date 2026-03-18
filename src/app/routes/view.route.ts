@@ -249,7 +249,6 @@ router.post(
     try {
       const body = req.body || {};
       const projectName = body.projectName;
-      const defaultGateway = body.defaultGateway;
       const successUrl = body.successUrl;
       const failUrl = body.failUrl;
       const cancelUrl = body.cancelUrl;
@@ -301,7 +300,6 @@ router.post(
         {
           projectName,
           gateways,
-          defaultGateway: defaultGateway || undefined,
           successUrl,
           failUrl,
           cancelUrl,
@@ -416,7 +414,6 @@ router.post(
         stripeEnabled,
         stripeSecretKey,
         stripeWebhookSecret,
-        defaultGateway,
         successUrl,
         failUrl,
         cancelUrl,
@@ -507,30 +504,12 @@ router.post(
         }
       }
 
-      const enabled: string[] = [];
-      if (mergedGateways.sslcommerz.enabled) enabled.push("sslcommerz");
-      if (mergedGateways.bkash.enabled) enabled.push("bkash");
-      if (mergedGateways.stripe.enabled) enabled.push("stripe");
-
-      if (defaultGateway && !enabled.includes(defaultGateway)) {
-        throw new Error("Default gateway must be enabled (or choose Auto)");
-      }
-
-      const computedDefaultGateway =
-        defaultGateway ||
-        (enabled.length === 1
-          ? enabled[0]
-          : enabled.includes("sslcommerz")
-            ? "sslcommerz"
-            : enabled[0]);
-
       await Project.findByIdAndUpdate(
         existing._id,
         {
           $set: {
             projectName,
             gateways: mergedGateways,
-            defaultGateway: computedDefaultGateway || undefined,
             successUrl,
             failUrl,
             cancelUrl,

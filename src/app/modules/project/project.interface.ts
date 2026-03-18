@@ -1,5 +1,4 @@
 import { Types } from "mongoose";
-import { GatewayName } from "../transaction/transaction.interface";
 
 export interface IGatewaySSLCommerz {
   enabled: boolean;
@@ -40,9 +39,6 @@ export interface IProject {
 
   createdBy: Types.ObjectId;
   isActive: boolean;
-
-  // Used when client doesn't specify a gateway in /payment/create
-  defaultGateway?: GatewayName;
 
   gateways: {
     sslcommerz: IGatewaySSLCommerz;

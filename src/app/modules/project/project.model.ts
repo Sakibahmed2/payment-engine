@@ -10,11 +10,6 @@ const projectSchema = new Schema<IProject>(
     secretKey: { type: String, required: true, select: false },
     secretKeyEncrypted: { type: String, select: false },
 
-    defaultGateway: {
-      type: String,
-      enum: ["sslcommerz", "bkash", "stripe"],
-    },
-
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: "Admin",
