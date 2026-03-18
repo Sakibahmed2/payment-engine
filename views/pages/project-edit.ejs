@@ -266,6 +266,29 @@
     gap: 8px;
   }
 
+  .gateway-doc-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--font);
+    padding: 0 10px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+
+  .gateway-doc-btn:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+    background: var(--brand-light);
+  }
+
   .toggle-label {
     font-size: 12px;
     color: var(--text-secondary);
@@ -491,6 +514,18 @@
   .d-none { display: none !important; }
   .field-error { color: #b91c1c; font-size: 12px; margin-top:6px; }
   .has-error .form-control { border-color: #fca5a5; box-shadow: none; }
+
+  .guide-steps {
+    margin: 0;
+    padding-left: 1rem;
+  }
+
+  .guide-steps li {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: .5rem;
+    line-height: 1.6;
+  }
 </style>
 
 <div class="cp-page">
@@ -586,6 +621,13 @@
                       <span id="ssl-status" class="gateway-status off">Disabled</span>
                     </div>
                     <div class="gateway-toggle-row">
+                      <button
+                        type="button"
+                        class="gateway-doc-btn"
+                        onclick="event.stopPropagation(); openGatewayGuide('sslcommerz')"
+                      >
+                        <i class="bi bi-journal-text"></i> Doc/Tutorial
+                      </button>
                       <span class="toggle-label">Enable</span>
                       <label class="toggle-switch" onclick="event.stopPropagation()">
                         <input type="checkbox" id="sslcommerzEnabled" name="sslcommerzEnabled"
@@ -638,6 +680,13 @@
                       <span id="bkash-status" class="gateway-status off">Disabled</span>
                     </div>
                     <div class="gateway-toggle-row">
+                      <button
+                        type="button"
+                        class="gateway-doc-btn"
+                        onclick="event.stopPropagation(); openGatewayGuide('bkash')"
+                      >
+                        <i class="bi bi-journal-text"></i> Doc/Tutorial
+                      </button>
                       <span class="toggle-label">Enable</span>
                       <label class="toggle-switch" onclick="event.stopPropagation()">
                         <input type="checkbox" id="bkashEnabled" name="bkashEnabled"
@@ -698,6 +747,13 @@
                       <span id="stripe-status" class="gateway-status off">Disabled</span>
                     </div>
                     <div class="gateway-toggle-row">
+                      <button
+                        type="button"
+                        class="gateway-doc-btn"
+                        onclick="event.stopPropagation(); openGatewayGuide('stripe')"
+                      >
+                        <i class="bi bi-journal-text"></i> Doc/Tutorial
+                      </button>
                       <span class="toggle-label">Enable</span>
                       <label class="toggle-switch" onclick="event.stopPropagation()">
                         <input type="checkbox" id="stripeEnabled" name="stripeEnabled"
@@ -749,32 +805,7 @@
               </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
-
-              <div class="cp-card">
-                <div class="cp-card-header">
-                  <div class="cp-card-icon amber"><i class="bi bi-sliders"></i></div>
-                  <div>
-                    <div class="cp-card-title">Default Gateway</div>
-                    <div class="cp-card-subtitle">Fallback when none is specified</div>
-                  </div>
-                </div>
-                <div class="cp-card-body">
-                  <div class="form-group">
-                    <label class="form-label" for="defaultGateway">Gateway</label>
-                    <% const selectedDefault = hasFormData ? (formData.defaultGateway || '') : (project.defaultGateway || ''); %>
-                    <select class="form-select" id="defaultGateway" name="defaultGateway">
-                      <option value="" <%= !selectedDefault ? 'selected' : '' %>>Auto (recommended)</option>
-                      <option value="sslcommerz" <%= selectedDefault === 'sslcommerz' ? 'selected' : '' %>>SSLCommerz</option>
-                      <option value="bkash" <%= selectedDefault === 'bkash' ? 'selected' : '' %>>bKash</option>
-                      <option value="stripe" <%= selectedDefault === 'stripe' ? 'selected' : '' %>>Stripe</option>
-                    </select>
-                    <p class="form-hint">Used when <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 4px; border-radius:3px;">gateway</code> is not sent in the API request.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="cp-card">
+            <div class="cp-card" style="margin-bottom:1rem;">
                 <div class="cp-card-header">
                   <div class="cp-card-icon purple"><i class="bi bi-link-45deg"></i></div>
                   <div>
@@ -804,8 +835,6 @@
                 </div>
               </div>
 
-            </div>
-
           </div>
         </div>
       </div>
@@ -821,11 +850,87 @@
   </div>
 </div>
 
+<div class="modal fade" id="gatewayGuideModal" tabindex="-1" aria-labelledby="gatewayGuideModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="gatewayGuideModalLabel">Gateway Setup Guidelines</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="form-hint" style="margin:0 0 12px 0; font-size:13px;">
+          Follow these steps to collect required credentials for <strong id="guideGatewayName">the selected gateway</strong>.
+        </p>
+        <ol id="guideSteps" class="guide-steps"></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function() {
+  var gatewayGuides = {
+    sslcommerz: {
+      title: 'SSLCommerz',
+      steps: [
+        'Sign in to SSLCommerz Merchant Panel and open your store settings.',
+        'Copy your Store ID and Store Password from API credentials.',
+        'Choose your environment endpoints (sandbox or production) for Payment API and Validation API URLs.',
+        'Whitelist your server callback/return domains in SSLCommerz dashboard if required.',
+        'Paste all values here and save. Run a sandbox payment to verify setup.'
+      ]
+    },
+    bkash: {
+      title: 'bKash',
+      steps: [
+        'Log in to bKash Merchant Portal and open API integration settings.',
+        'Collect App Key and App Secret for your merchant app.',
+        'Collect API Username and Password used for token generation.',
+        'Set callback URL in bKash dashboard to your payment callback endpoint.',
+        'Paste credentials here and test with a sandbox bKash payment flow.'
+      ]
+    },
+    stripe: {
+      title: 'Stripe',
+      steps: [
+        'Open Stripe Dashboard and switch to the correct mode (test or live).',
+        'Go to Developers > API keys and copy your Secret key.',
+        'Go to Developers > Webhooks and create an endpoint for this project.',
+        'Copy the webhook signing secret (whsec_...) for verification.',
+        'Paste the values here, then trigger a test event to confirm webhook validation.'
+      ]
+    }
+  };
+
   function isVisible(el) {
     return el && !el.classList.contains('d-none');
   }
+
+  function openGatewayGuide(name) {
+    var guide = gatewayGuides[name];
+    if (!guide) return;
+
+    var modalEl = document.getElementById('gatewayGuideModal');
+    var titleEl = document.getElementById('gatewayGuideModalLabel');
+    var gatewayNameEl = document.getElementById('guideGatewayName');
+    var stepsEl = document.getElementById('guideSteps');
+    if (!modalEl || !titleEl || !gatewayNameEl || !stepsEl) return;
+
+    titleEl.textContent = guide.title + ' Setup Guidelines';
+    gatewayNameEl.textContent = guide.title;
+    stepsEl.innerHTML = '';
+
+    guide.steps.forEach(function(step) {
+      var li = document.createElement('li');
+      li.textContent = step;
+      stepsEl.appendChild(li);
+    });
+
+    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+  }
+
+  window.openGatewayGuide = openGatewayGuide;
 
   function updateStatus(name, enabled) {
     var el = document.getElementById(name + '-status');

@@ -97,7 +97,7 @@
               <tr><td><code>customerName</code></td><td>string</td><td>Yes</td><td>Customer's full name</td></tr>
               <tr><td><code>customerEmail</code></td><td>string</td><td>Yes</td><td>Customer's email address</td></tr>
               <tr><td><code>customerPhone</code></td><td>string</td><td>Yes</td><td>Customer's phone number</td></tr>
-              <tr><td><code>gateway</code></td><td>string</td><td>No</td><td>Choose <code>sslcommerz</code>, <code>bkash</code>, or <code>stripe</code>. If omitted, Payment Engine uses your project's <code>defaultGateway</code> (or falls back to <code>sslcommerz</code>).</td></tr>
+              <tr><td><code>gateway</code></td><td>string</td><td>No</td><td>Choose <code>sslcommerz</code>, <code>bkash</code>, or <code>stripe</code>. If omitted, customer selects from enabled gateways on checkout.</td></tr>
               <tr><td><code>transactionId</code></td><td>string</td><td>No</td><td>Optional idempotency key. If omitted, Payment Engine generates one.</td></tr>
             </tbody>
           </table>
@@ -115,7 +115,7 @@
         <div class="card border-0 bg-light p-4">
           <ol class="mb-0">
             <li class="mb-2"><strong>Per request:</strong> send <code>gateway</code> in the request body.</li>
-            <li class="mb-0"><strong>Default:</strong> omit <code>gateway</code> and configure <code>defaultGateway</code> in your project.</li>
+            <li class="mb-0"><strong>Checkout selection:</strong> omit <code>gateway</code> and let the customer choose from enabled gateways on checkout.</li>
           </ol>
         </div>
 
@@ -152,7 +152,7 @@ x-secret-key: sk_your_secret_key_here</code></pre>
   }'</code></pre>
         <div class="alert alert-secondary small mt-3">
           <i class="bi bi-lightning-charge me-1"></i>
-          To force a gateway, change <code>gateway</code> to <code>bkash</code> or <code>stripe</code>. If you omit it, the project's <code>defaultGateway</code> is used.
+          To force a gateway, change <code>gateway</code> to <code>bkash</code> or <code>stripe</code>. If you omit it, customer chooses on checkout.
         </div>
       </section>
 

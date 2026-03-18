@@ -39,8 +39,6 @@ export const createProjectZodSchema = z
       })
       .optional(),
 
-    defaultGateway: z.enum(["sslcommerz", "bkash", "stripe"]).optional(),
-
     // Legacy SSLCommerz fields (backward compatible)
     sslStoreId: z.string().trim().min(1).optional(),
     sslStorePass: z.string().trim().min(1).optional(),
@@ -77,21 +75,6 @@ export const createProjectZodSchema = z
       data.gateways?.sslcommerz?.enabled === true || sslFromLegacy;
     const bkashEnabled = data.gateways?.bkash?.enabled === true;
     const stripeEnabled = data.gateways?.stripe?.enabled === true;
-
-    if (data.defaultGateway) {
-      const enabled =
-        (data.defaultGateway === "sslcommerz" && sslEnabled) ||
-        (data.defaultGateway === "bkash" && bkashEnabled) ||
-        (data.defaultGateway === "stripe" && stripeEnabled);
-
-      if (!enabled) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Default gateway must be enabled",
-          path: ["defaultGateway"],
-        });
-      }
-    }
 
     if (!sslEnabled && !bkashEnabled && !stripeEnabled) {
       ctx.addIssue({
