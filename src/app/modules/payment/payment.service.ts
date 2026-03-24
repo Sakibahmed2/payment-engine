@@ -9,6 +9,7 @@ import { GatewayName } from "../transaction/transaction.interface";
 import { IPaymentFilters } from "./payment.interface";
 import { buildGatewayInitPayload } from "../gateway/gateway.init-payload";
 import { runGatewayAction } from "../gateway/gateway.executor";
+import { APP_PATHS, buildAbsoluteUrl } from "../../config/url.config";
 
 // Remove verbose fields from gateway responses before persisting
 const sanitizeGatewayData = (raw: any) => {
@@ -85,7 +86,10 @@ const createPayment = async (input: CreatePaymentInput, project: IProject) => {
 
   return {
     transactionId,
-    checkoutUrl: `${baseUrl}/checkout/${transactionId}`,
+    checkoutUrl: buildAbsoluteUrl(
+      baseUrl,
+      `${APP_PATHS.checkoutBase}/${transactionId}`,
+    ),
   } as any;
 };
 
@@ -94,6 +98,10 @@ const initializeGatewayForTransaction = async (
   transactionId: string,
   gatewayName: GatewayName,
 ) => {
+  if (!gatewayName) {
+    throw new AppError(400, "Please choose a payment gateway.");
+  }
+
   const tx = await Transaction.findOne({ transactionId });
   if (!tx) throw new AppError(404, "Transaction not found");
   if (tx.status !== "pending")

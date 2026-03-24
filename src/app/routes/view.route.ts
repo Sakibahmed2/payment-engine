@@ -139,6 +139,7 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
       project,
       gatewayOptions: getGatewayOptions(valid),
       isPending: tx.status === "pending",
+      validationError: null,
     });
   } catch (e: any) {
     console.error("Checkout load error:", e);
@@ -162,7 +163,33 @@ router.post(
         .trim()
         .toLowerCase() as GatewayName;
       if (!gateway) {
-        throw new Error("Please choose a payment method.");
+        if (expectsJson(req)) {
+          throw new Error("Please choose a payment method.");
+        }
+
+        const tx = await Transaction.findOne({ transactionId }).lean();
+        if (!tx) {
+          throw new Error("Payment request not found or expired");
+        }
+
+        const project = await Project.findOne({
+          projectId: tx.projectId,
+        })
+          .select("projectName projectId gateways successUrl failUrl cancelUrl")
+          .lean();
+        if (!project) {
+          throw new Error("Project not found.");
+        }
+
+        const { valid } = getValidGatewayNames(project);
+        return res.status(400).render("pages/checkout", {
+          title: "Checkout",
+          transaction: tx,
+          project,
+          gatewayOptions: getGatewayOptions(valid),
+          isPending: tx.status === "pending",
+          validationError: "Please select a payment gateway before continuing.",
+        });
       }
       if (!SUPPORTED_GATEWAYS.includes(gateway)) {
         throw new Error("Invalid payment gateway selected.");

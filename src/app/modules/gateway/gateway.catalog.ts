@@ -6,6 +6,7 @@ import { createManualGateway } from "./manual.gateway";
 import { createSSLCommerzGateway } from "./sslcommerz.gateway";
 import { createStripeGateway } from "./stripe.gateway";
 import { IPaymentGateway } from "./gateway.interface";
+import { APP_PATHS, buildAbsoluteUrl } from "../../config/url.config";
 
 export interface GatewayOption {
   name: GatewayName;
@@ -54,7 +55,8 @@ const validateBkashConfig = (project: IProject) => {
   return {
     ...cfg,
     callbackUrl:
-      cfg.callbackUrl || `${getServerUrl()}/api/v1/payment/bkash/callback`,
+      cfg.callbackUrl ||
+      buildAbsoluteUrl(getServerUrl(), APP_PATHS.paymentBkashCallback),
   };
 };
 

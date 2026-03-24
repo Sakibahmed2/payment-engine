@@ -10,6 +10,7 @@ import { PaymentController } from "./app/modules/payment/payment.controller";
 import dotenv from "dotenv";
 import { AdminRoutes } from "./app/modules/admin/admin.route";
 import { globalErrorHandler } from "./app/middlewares/globalErrorHandler";
+import { APP_PATHS } from "./app/config/url.config";
 
 dotenv.config();
 
@@ -29,7 +30,7 @@ app.use(express.static(path.join(__dirname, "public")));
 // Middlewares
 // Stripe webhook must receive the raw body (before express.json())
 app.post(
-  "/api/v1/payment/stripe/webhook",
+  APP_PATHS.paymentStripeWebhook,
   express.raw({ type: "application/json" }),
   PaymentController.stripeWebhook,
 );
@@ -58,9 +59,9 @@ app.use(
 app.use("/", ViewRoutes);
 
 // API Routes
-app.use("/api/v1/auth", AdminRoutes);
-app.use("/api/v1/projects", ProjectRoute);
-app.use("/api/v1/payment", PaymentRoute);
+app.use(APP_PATHS.auth, AdminRoutes);
+app.use(APP_PATHS.projects, ProjectRoute);
+app.use(APP_PATHS.paymentBase, PaymentRoute);
 
 // Global Error Handler
 app.use(globalErrorHandler);

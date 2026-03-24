@@ -1,6 +1,7 @@
 import AppError from "../../ErrorHalper/AppError";
 import { IProject } from "../project/project.interface";
 import { GatewayName } from "../transaction/transaction.interface";
+import { APP_PATHS, buildAbsoluteUrl } from "../../config/url.config";
 
 interface InitContext {
   transaction: {
@@ -23,9 +24,9 @@ const buildSslCommerzPayload: InitPayloadBuilder = ({
 }) => ({
   amount: transaction.amount,
   transactionId: transaction.transactionId,
-  successUrl: `${baseUrl}/api/v1/payment/success`,
-  failUrl: `${baseUrl}/api/v1/payment/fail`,
-  cancelUrl: `${baseUrl}/api/v1/payment/cancel`,
+  successUrl: buildAbsoluteUrl(baseUrl, APP_PATHS.paymentSuccess),
+  failUrl: buildAbsoluteUrl(baseUrl, APP_PATHS.paymentFail),
+  cancelUrl: buildAbsoluteUrl(baseUrl, APP_PATHS.paymentCancel),
   customerName: transaction.customerName,
   customerEmail: transaction.customerEmail,
   customerPhone: transaction.customerPhone,

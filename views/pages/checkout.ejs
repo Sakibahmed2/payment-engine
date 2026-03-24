@@ -218,6 +218,15 @@
       background: #f1f5f9;
       border-radius: 12px;
     }
+    .gateway-error {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #991b1b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 0.8125rem;
+    }
     /* Actions */
     .pay-btn {
       width: 100%;
@@ -329,11 +338,16 @@
       </div>
       <!-- Gateway Selection -->
       <p class="section-label">Choose a payment method</p>
-      <form method="POST" action="/checkout/<%= transaction.transactionId || transaction.tempId %>/pay">
+      <form method="POST" action="/checkout/<%= transaction.transactionId || transaction.tempId %>/pay" id="checkout-form" novalidate>
+        <% if (validationError) { %>
+          <div class="gateway-error" id="gateway-error"><%= validationError %></div>
+        <% } else { %>
+          <div class="gateway-error" id="gateway-error" style="display:none;">Please select a payment gateway before continuing.</div>
+        <% } %>
         <div class="gateway-list">
-          <% (gatewayOptions || []).forEach(function(option) { %>
+          <% (gatewayOptions || []).forEach(function(option, index) { %>
           <label class="gateway-card" data-gateway="<%= option.name %>">
-            <input type="radio" name="gateway" value="<%= option.name %>" class="gateway-input" />
+            <input type="radio" name="gateway" value="<%= option.name %>" class="gateway-input" <%= index === 0 ? 'required' : '' %> />
             <div class="gateway-logo <%= option.logoClass %>">
               <% if (option.name === 'sslcommerz') { %>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" preserveAspectRatio="xMidYMid meet" role="img">
@@ -421,15 +435,20 @@
   </div>
   <script>
     (function () {
+      var form = document.getElementById('checkout-form');
       var inputs = Array.from(document.querySelectorAll('.gateway-input'));
       var cards = Array.from(document.querySelectorAll('.gateway-card'));
       var payBtn = document.getElementById('pay-btn');
+      var errorBox = document.getElementById('gateway-error');
       function update() {
         var checked = inputs.find(function (i) { return i.checked; });
         cards.forEach(function (c, idx) {
           if (inputs[idx].checked) c.classList.add('selected');
           else c.classList.remove('selected');
         });
+        if (checked && errorBox) {
+          errorBox.style.display = 'none';
+        }
         payBtn.disabled = !checked;
       }
       cards.forEach(function (card, idx) {
@@ -439,6 +458,16 @@
         });
       });
       inputs.forEach(function (i) { i.addEventListener('change', update); });
+      if (form) {
+        form.addEventListener('submit', function (event) {
+          var checked = inputs.find(function (i) { return i.checked; });
+          if (checked) return;
+          event.preventDefault();
+          if (errorBox) {
+            errorBox.style.display = 'block';
+          }
+        });
+      }
       update();
     })();
   </script>
