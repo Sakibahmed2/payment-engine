@@ -14,32 +14,33 @@
     <div class="p-4">
       <div class="card shadow-sm">
         <div class="card-body">
+          <% const values = (typeof formData !== 'undefined' && formData) ? formData : { projectId: '', amount: '50', customerName: 'Test User', customerEmail: 'test@example.com', customerPhone: '01700000000' }; %>
           <form action="/gateway-test/create" method="post" id="gatewayTestForm">
             <div class="mb-3">
               <label class="form-label">Project</label>
-              <select name="projectId" id="projectSelect" class="form-select">
+              <select name="projectId" id="projectSelect" class="form-select" required>
                 <option value="">-- Select project --</option>
                 <% projects.forEach(function(p) { %>
-                  <option value="<%= p._id %>"><%= p.projectName %> (<%= p.projectId %>)</option>
+                  <option value="<%= p._id %>" <%= values.projectId === String(p._id) ? 'selected' : '' %>><%= p.projectName %> (<%= p.projectId %>)</option>
                 <% }); %>
               </select>
             </div>
             <div class="row g-2">
               <div class="col-md-3">
                 <label class="form-label">Amount</label>
-                <input name="amount" type="number" step="0.01" class="form-control" value="1" />
+                <input name="amount" type="number" min="0.01" step="0.01" class="form-control" value="<%= values.amount %>" required />
               </div>
               <div class="col-md-3">
                 <label class="form-label">Name</label>
-                <input name="customerName" type="text" class="form-control" value="Test User" />
+                <input name="customerName" type="text" class="form-control" value="<%= values.customerName %>" required />
               </div>
               <div class="col-md-3">
                 <label class="form-label">Email</label>
-                <input name="customerEmail" type="email" class="form-control" value="test@example.com" />
+                <input name="customerEmail" type="email" class="form-control" value="<%= values.customerEmail %>" required />
               </div>
               <div class="col-md-3">
                 <label class="form-label">Phone</label>
-                <input name="customerPhone" type="text" class="form-control" value="01700000000" />
+                <input name="customerPhone" type="text" class="form-control" value="<%= values.customerPhone %>" required />
               </div>
             </div>
 
@@ -69,7 +70,3 @@
 </div>
 
 <%- include('../layouts/footer') %>
-
-<script>
-  const projects = <%- JSON.stringify(projects || []) %>;
-</script>
