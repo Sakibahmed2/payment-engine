@@ -38,6 +38,21 @@ const projectSchema = new Schema<IProject>(
         enabled: { type: Boolean, default: false },
         secretKey: { type: String, select: false },
         webhookSecret: { type: String, select: false },
+        configVersion: {
+          type: String,
+          enum: ["v1", "v2"],
+          default: "v1",
+        },
+      },
+      manual: {
+        enabled: { type: Boolean, default: false },
+        displayName: { type: String, default: "Manual" },
+        qrImageUrl: { type: String },
+        walletNumber: { type: String },
+        bankName: { type: String },
+        bankAccountNo: { type: String },
+        routingNo: { type: String },
+        instructions: { type: String },
       },
     },
 

@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { PAYMENT_GATEWAY_NAMES } from "../transaction/transaction.interface";
 
 export const createPaymentZodSchema = z.object({
   gateway: z
-    .enum(["sslcommerz", "bkash", "stripe"], {
-      error: "Gateway must be one of: sslcommerz, bkash, stripe",
+    .enum(PAYMENT_GATEWAY_NAMES, {
+      error: `Gateway must be one of: ${PAYMENT_GATEWAY_NAMES.join(", ")}`,
     })
     .optional(),
   transactionId: z.string().trim().min(1).optional(),

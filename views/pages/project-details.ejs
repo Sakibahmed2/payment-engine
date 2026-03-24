@@ -158,6 +158,7 @@
                 const _ssl = project?.gateways?.sslcommerz;
                 const _bkash = project?.gateways?.bkash;
                 const _stripe = project?.gateways?.stripe;
+                const _manual = project?.gateways?.manual;
 
                 const sslEnabled = !!_ssl?.enabled;
                 const sslHasRequired = !!(_ssl && _ssl.storeId && _ssl.paymentApi && _ssl.validationApi);
@@ -171,7 +172,20 @@
                 const stripeHasRequired = !!(_stripe && _stripe.secretKey);
                 const stripeCanAdd = !_stripe || (!stripeEnabled && !stripeHasRequired);
 
-                const anyCanAdd = sslCanAdd || bkashCanAdd || stripeCanAdd;
+                const manualEnabled = !!_manual?.enabled;
+                const manualHasRequired = !!(
+                  _manual &&
+                  (_manual.displayName ||
+                    _manual.walletNumber ||
+                    _manual.bankName ||
+                    _manual.bankAccountNo ||
+                    _manual.routingNo ||
+                    _manual.instructions ||
+                    _manual.qrImageUrl)
+                );
+                const manualCanAdd = !_manual || !manualEnabled || !manualHasRequired;
+
+                const anyCanAdd = sslCanAdd || bkashCanAdd || stripeCanAdd || manualCanAdd;
               %>
               <div class="d-flex align-items-center justify-content-between">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 me-1"></i> Gateway Config</h6>
@@ -212,6 +226,18 @@
                     <% if (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled) { %>
                       <span class="badge bg-success">Enabled</span>
                       <div class="small text-muted mt-1">Webhook: <code><%= stripeWebhookConfigured ? 'configured' : 'not set' %></code></div>
+                    <% } else { %>
+                      <span class="badge bg-secondary">Disabled</span>
+                    <% } %>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Manual</td>
+                  <td>
+                    <% if (project.gateways && project.gateways.manual && project.gateways.manual.enabled) { %>
+                      <span class="badge bg-success">Enabled</span>
+                      <div class="small text-muted mt-1">bKash/Wallet: <code><%= project.gateways.manual.walletNumber || '—' %></code></div>
+                      <div class="small text-muted">Bank: <code><%= project.gateways.manual.bankName || '—' %></code></div>
                     <% } else { %>
                       <span class="badge bg-secondary">Disabled</span>
                     <% } %>
@@ -494,6 +520,95 @@
                 </form>
               <% } %>
 
+              <% if (typeof manualCanAdd !== 'undefined' && manualCanAdd) { %>
+                <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
+                  <input type="hidden" name="gatewayType" value="manual">
+                  <div class="card mb-3">
+                    <div class="card-header d-flex align-items-center gap-2">
+                      <i class="bi bi-person-check fs-5 text-success"></i>
+                      <div>
+                        <div class="fw-bold">Manual</div>
+                        <small class="text-muted">Not configured</small>
+                      </div>
+                    </div>
+                    <div class="card-body">
+                      <div class="row g-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Display Name</label>
+                            <input name="manualDisplayName" class="form-control form-control-sm" placeholder="Manual">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">bKash Number / Wallet Number</label>
+                            <input name="manualWalletNumber" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Bank Name</label>
+                            <input name="manualBankName" class="form-control form-control-sm" placeholder="Brac Bank Ltd">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Bank Account No</label>
+                            <input name="manualBankAccountNo" class="form-control form-control-sm" placeholder="01X-XXX-XXXXX">
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Routing No</label>
+                            <input name="manualRoutingNo" class="form-control form-control-sm" placeholder="01X">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">QR Code URL</label>
+                            <input name="manualQrImageUrl" id="manualQrImageUrlModal" class="form-control form-control-sm" placeholder="https://...">
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="row g-2 mt-1 align-items-end">
+                        <div class="col-md-8">
+                          <div class="mb-2">
+                            <label class="form-label">Upload QR Image</label>
+                            <input type="file" id="manualQrImageFileModal" class="form-control form-control-sm" accept="image/*">
+                          </div>
+                        </div>
+                        <div class="col-md-4">
+                          <button type="button" id="manualQrUploadBtnModal" class="btn btn-sm btn-outline-primary w-100">Upload</button>
+                        </div>
+                      </div>
+                      <div class="mt-2">
+                        <img id="manualQrPreviewModal" src="" alt="QR preview" style="max-width:90px; max-height:90px; border:1px solid #dee2e6; border-radius:8px; display:none;">
+                      </div>
+
+                      <div class="row g-2 mt-2">
+                        <div class="col-12">
+                          <div class="mb-2">
+                            <label class="form-label">Steps / Instructions</label>
+                            <textarea name="manualInstructions" class="form-control form-control-sm" rows="3" placeholder="1. Open bKash app&#10;2. Send money and keep txn ID&#10;3. Submit transaction ID in checkout"></textarea>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="d-flex justify-content-end mt-3">
+                        <button class="btn btn-sm btn-primary">Add Manual Gateway</button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              <% } %>
+
         </div>
 
         <div class="modal-footer">
@@ -502,3 +617,51 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function() {
+    var fileInput = document.getElementById('manualQrImageFileModal');
+    var uploadBtn = document.getElementById('manualQrUploadBtnModal');
+    var urlInput = document.getElementById('manualQrImageUrlModal');
+    var preview = document.getElementById('manualQrPreviewModal');
+
+    if (!fileInput || !uploadBtn || !urlInput) return;
+
+    uploadBtn.addEventListener('click', function() {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        alert('Please choose a QR image first.');
+        return;
+      }
+
+      var fd = new FormData();
+      fd.append('file', file);
+
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = 'Uploading...';
+
+      fetch('/media/manual-qr/upload', {
+        method: 'POST',
+        body: fd
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data || !data.success || !data.data || !data.data.url) {
+            throw new Error((data && data.message) || 'Upload failed');
+          }
+          urlInput.value = data.data.url;
+          if (preview) {
+            preview.src = data.data.url;
+            preview.style.display = 'block';
+          }
+        })
+        .catch(function(err) {
+          alert(err.message || 'Failed to upload QR image');
+        })
+        .finally(function() {
+          uploadBtn.disabled = false;
+          uploadBtn.textContent = 'Upload';
+        });
+    });
+  })();
+</script>

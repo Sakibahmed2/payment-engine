@@ -1,6 +1,13 @@
 export type TransactionStatus = "pending" | "success" | "failed" | "cancelled";
 
-export type GatewayName = "sslcommerz" | "bkash" | "stripe";
+export const PAYMENT_GATEWAY_NAMES = [
+  "sslcommerz",
+  "bkash",
+  "stripe",
+  "manual",
+] as const;
+
+export type GatewayName = (typeof PAYMENT_GATEWAY_NAMES)[number];
 
 export interface ITransaction {
   transactionId: string;

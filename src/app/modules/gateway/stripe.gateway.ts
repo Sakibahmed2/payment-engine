@@ -1,14 +1,34 @@
 import { IPaymentGateway } from "./gateway.interface";
 import Stripe from "stripe";
 
+export type StripeConfigVersion = "v1" | "v2";
+
 export interface StripeGatewayCredentials {
   secretKey: string;
   webhookSecret?: string;
+  configVersion?: StripeConfigVersion;
 }
 
-const STRIPE_MINIMUM_AMOUNTS_MINOR: Record<string, number> = {
-  // Stripe minimum charge for BDT is 50.00 BDT (5000 paisa).
-  bdt: 5000,
+interface StripeGatewayProfile {
+  minimumAmountsMinor: Record<string, number>;
+}
+
+const STRIPE_GATEWAY_PROFILES: Record<
+  StripeConfigVersion,
+  StripeGatewayProfile
+> = {
+  v1: {
+    // Legacy profile.
+    minimumAmountsMinor: {
+      bdt: 10000,
+    },
+  },
+  v2: {
+    // Updated profile.
+    minimumAmountsMinor: {
+      bdt: 5000,
+    },
+  },
 };
 
 const formatMinorAmount = (minorAmount: number, currency: string): string => {
@@ -18,6 +38,9 @@ const formatMinorAmount = (minorAmount: number, currency: string): string => {
 export const createStripeGateway = (
   creds: StripeGatewayCredentials,
 ): IPaymentGateway => {
+  const configVersion: StripeConfigVersion = creds.configVersion ?? "v1";
+  const profile =
+    STRIPE_GATEWAY_PROFILES[configVersion] || STRIPE_GATEWAY_PROFILES.v1;
   const stripe = new Stripe(creds.secretKey);
 
   const createPayment: IPaymentGateway["createPayment"] = async (payload: {
@@ -30,7 +53,7 @@ export const createStripeGateway = (
   }) => {
     const currency = payload.currency.toLowerCase();
     const unitAmount = Math.round(payload.amount * 100);
-    const minimumAmount = STRIPE_MINIMUM_AMOUNTS_MINOR[currency];
+    const minimumAmount = profile.minimumAmountsMinor[currency];
 
     if (minimumAmount && unitAmount < minimumAmount) {
       throw new Error(

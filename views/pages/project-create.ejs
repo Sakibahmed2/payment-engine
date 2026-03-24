@@ -628,6 +628,26 @@
           const showBkash = hasFormData && (formData.bkashEnabled || formData.bkashAppKey || formData.bkashAppSecret || formData.bkashUsername || formData.bkashPassword || formData.bkashCallbackUrl);
           const showStripe = hasFormData && (formData.stripeEnabled || formData.stripeSecretKey || formData.stripeWebhookSecret);
           const showSsl = hasFormData && (formData.sslcommerzEnabled || formData.sslStoreId || formData.sslStorePass || formData.sslPaymentApi || formData.sslValidationApi);
+          const showManual = hasFormData && (
+            formData.manualEnabled ||
+            formData.manualDisplayName ||
+            formData.manualQrImageUrl ||
+            formData.manualWalletNumber ||
+            formData.manualBankName ||
+            formData.manualBankAccountNo ||
+            formData.manualRoutingNo ||
+            formData.manualInstructions ||
+            (formData.gateways && formData.gateways.manual && (
+              formData.gateways.manual.enabled ||
+              formData.gateways.manual.displayName ||
+              formData.gateways.manual.qrImageUrl ||
+              formData.gateways.manual.walletNumber ||
+              formData.gateways.manual.bankName ||
+              formData.gateways.manual.bankAccountNo ||
+              formData.gateways.manual.routingNo ||
+              formData.gateways.manual.instructions
+            ))
+          );
         %>
 
         <div class="cp-grid">
@@ -833,6 +853,90 @@
                         <p class="form-hint">Verifies incoming webhook signatures.</p>
                       </div>
                     </div>
+                    <div class="form-group" style="margin-top:12px;">
+                      <label class="form-label" for="stripeConfigVersion">Stripe Config Version</label>
+                      <select class="form-select" id="stripeConfigVersion" name="gateways[stripe][configVersion]">
+                        <option value="v1" <%= hasFormData && (formData.stripeConfigVersion === 'v1' || formData['gateways[stripe][configVersion]'] === 'v1') ? 'selected' : '' %>>v1 (legacy)</option>
+                        <option value="v2" <%= hasFormData && (formData.stripeConfigVersion === 'v2' || formData['gateways[stripe][configVersion]'] === 'v2') ? 'selected' : '' %>>v2 (optimized)</option>
+                      </select>
+                      <p class="form-hint">Use v2 for new projects. You can switch version later with minimal backend changes.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Manual -->
+                <div id="gateway-manual" class="gateway-wrap manual <%= showManual ? '' : 'd-none' %>">
+                  <div class="gateway-header" onclick="toggleGatewayBody('manual')">
+                    <div class="gateway-header-left">
+                      <div class="gateway-badge" style="background:#ecfdf5; color:#047857;"><i class="bi bi-person-check"></i></div>
+                      <span class="gateway-name">Manual</span>
+                      <span id="manual-status" class="gateway-status off">Disabled</span>
+                    </div>
+                    <div class="gateway-toggle-row">
+                      <span class="toggle-label">Enable</span>
+                      <label class="toggle-switch" onclick="event.stopPropagation()">
+                        <input type="checkbox" id="manualEnabled" name="gateways[manual][enabled]"
+                          <%= (hasFormData && (formData.manualEnabled || (formData.gateways && formData.gateways.manual && formData.gateways.manual.enabled))) ? 'checked' : '' %>
+                          onchange="updateStatus('manual', this.checked)">
+                        <span class="toggle-thumb"></span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="gateway-body" id="body-manual">
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="manualQrImageUrl">QR Code Image URL <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="url" class="form-control form-mono" id="manualQrImageUrl" name="gateways[manual][qrImageUrl]"
+                          value="<%= hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || '') : '' %>"
+                          placeholder="https://example.com/qr.png">
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                          <input type="file" class="form-control form-control-sm" id="manualQrImageFile" accept="image/*">
+                          <button type="button" class="btn btn-sm btn-outline-primary" id="manualQrImageUploadBtn">Upload</button>
+                        </div>
+                        <small class="form-hint">Upload an image and this URL field will be filled automatically.</small>
+                        <img id="manualQrPreview" src="<%= hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || '') : '' %>" alt="QR preview" style="max-width:96px; max-height:96px; border:1px solid var(--border); border-radius:8px; margin-top:8px; <%= (hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || '') : '') ? '' : 'display:none;' %>">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="manualWalletNumber">bKash Number / Wallet Number <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualWalletNumber" name="gateways[manual][walletNumber]"
+                          value="<%= hasFormData ? (formData.manualWalletNumber || (formData.gateways && formData.gateways.manual && formData.gateways.manual.walletNumber) || '') : '' %>"
+                          placeholder="01XXXXXXXXX">
+                      </div>
+                    </div>
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="manualBankName">Bank Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualBankName" name="gateways[manual][bankName]"
+                          value="<%= hasFormData ? (formData.manualBankName || (formData.gateways && formData.gateways.manual && formData.gateways.manual.bankName) || '') : '' %>"
+                          placeholder="Brac Bank Ltd">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="manualBankAccountNo">Bank Account No <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualBankAccountNo" name="gateways[manual][bankAccountNo]"
+                          value="<%= hasFormData ? (formData.manualBankAccountNo || (formData.gateways && formData.gateways.manual && formData.gateways.manual.bankAccountNo) || '') : '' %>"
+                          placeholder="01X-XXX-XXXXX">
+                      </div>
+                    </div>
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="manualRoutingNo">Routing No <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualRoutingNo" name="gateways[manual][routingNo]"
+                          value="<%= hasFormData ? (formData.manualRoutingNo || (formData.gateways && formData.gateways.manual && formData.gateways.manual.routingNo) || '') : '' %>"
+                          placeholder="01X">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="manualDisplayName">Display Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualDisplayName" name="gateways[manual][displayName]"
+                          value="<%= hasFormData ? (formData.manualDisplayName || (formData.gateways && formData.gateways.manual && formData.gateways.manual.displayName) || 'Manual') : 'Manual' %>"
+                          placeholder="Manual / Cash on Delivery / Bank Transfer">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="manualInstructions">Steps / Instructions <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                      <textarea class="form-control" id="manualInstructions" name="gateways[manual][instructions]" style="height:96px; padding-top:8px;" placeholder="1. Open the mobile app&#10;2. Scan QR&#10;3. Complete payment"><%= hasFormData ? (formData.manualInstructions || (formData.gateways && formData.gateways.manual && formData.gateways.manual.instructions) || '') : '' %></textarea>
+                      <p class="form-hint">These instructions are shown to checkout users when they select manual payment.</p>
+                    </div>
+                    <p class="form-hint">Customers will see these manual details in checkout before submitting transaction proof.</p>
                   </div>
                 </div>
 
@@ -852,6 +956,9 @@
                     </button>
                     <button type="button" class="gw-pick-btn stripe" data-gateway="stripe">
                       <i class="bi bi-credit-card"></i> Stripe
+                    </button>
+                    <button type="button" class="gw-pick-btn" style="border-color:#86efac; color:#166534;" data-gateway="manual">
+                      <i class="bi bi-person-check"></i> Manual
                     </button>
                   </div>
                 </div>
@@ -954,6 +1061,15 @@
         'Copy the webhook signing secret (whsec_...) for verification.',
         'Paste the values here, then trigger a test event to confirm webhook validation.'
       ]
+    },
+    manual: {
+      title: 'Manual',
+      steps: [
+        'Enable manual gateway when you want admin-verified payments.',
+        'Provide wallet number, bank details, and optional QR image URL.',
+        'Add clear payment instructions that users can follow during checkout.',
+        'Users will submit transaction ID and optional screenshot; status remains pending until approved.'
+      ]
     }
   };
 
@@ -1006,7 +1122,7 @@
   }
 
   function updateGatewayPicker() {
-    var names = ['sslcommerz', 'bkash', 'stripe'];
+    var names = ['sslcommerz', 'bkash', 'stripe', 'manual'];
     var allVisible = names.every(function(n) {
       return isVisible(document.getElementById('gateway-' + n));
     });
@@ -1027,7 +1143,7 @@
     var enabled = document.getElementById(name + 'Enabled');
     if (enabled) {
       enabled.checked = true;
-      updateStatus(name, true);
+      updateStatus(name === 'sslcommerz' ? 'ssl' : name, true);
     }
     var picker = document.getElementById('gateway-picker');
     if (picker) picker.style.display = 'none';
@@ -1067,13 +1183,56 @@
     });
   });
 
+  var qrFileInput = document.getElementById('manualQrImageFile');
+  var qrUploadBtn = document.getElementById('manualQrImageUploadBtn');
+  var qrUrlInput = document.getElementById('manualQrImageUrl');
+  var qrPreview = document.getElementById('manualQrPreview');
+
+  if (qrUploadBtn && qrFileInput && qrUrlInput) {
+    qrUploadBtn.addEventListener('click', function() {
+      var file = qrFileInput.files && qrFileInput.files[0];
+      if (!file) {
+        alert('Please choose a QR image first.');
+        return;
+      }
+
+      var fd = new FormData();
+      fd.append('file', file);
+      qrUploadBtn.disabled = true;
+      qrUploadBtn.textContent = 'Uploading...';
+
+      fetch('/media/manual-qr/upload', {
+        method: 'POST',
+        body: fd
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data || !data.success || !data.data || !data.data.url) {
+            throw new Error((data && data.message) || 'Upload failed');
+          }
+          qrUrlInput.value = data.data.url;
+          if (qrPreview) {
+            qrPreview.src = data.data.url;
+            qrPreview.style.display = 'block';
+          }
+        })
+        .catch(function(err) {
+          alert(err.message || 'Failed to upload QR image');
+        })
+        .finally(function() {
+          qrUploadBtn.disabled = false;
+          qrUploadBtn.textContent = 'Upload';
+        });
+    });
+  }
+
   // Required field logic
   toggleRequired('sslcommerzEnabled', ['sslStoreId', 'sslStorePass', 'sslPaymentApi', 'sslValidationApi']);
   toggleRequired('bkashEnabled', ['bkashAppKey', 'bkashAppSecret', 'bkashUsername', 'bkashPassword']);
   toggleRequired('stripeEnabled', ['stripeSecretKey']);
 
   // Init statuses
-  ['ssl', 'bkash', 'stripe'].forEach(function(name) {
+  ['ssl', 'bkash', 'stripe', 'manual'].forEach(function(name) {
     var id = name === 'ssl' ? 'sslcommerzEnabled' : name + 'Enabled';
     var el = document.getElementById(id);
     if (el) updateStatus(name, el.checked);

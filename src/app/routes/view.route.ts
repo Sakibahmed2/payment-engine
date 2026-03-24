@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import multer from "multer";
 import { Project } from "../modules/project/project.model";
 import { Transaction } from "../modules/transaction/transaction.model";
 import { Types } from "mongoose";
@@ -13,10 +14,43 @@ import { PaymentService } from "../modules/payment/payment.service";
 import { decryptProjectSecret } from "../utils/secretVault";
 import { Admin } from "../modules/admin/admin.model";
 import { GatewayName } from "../modules/transaction/transaction.interface";
+import {
+  GATEWAY_NAMES,
+  getEnabledGatewayNames,
+  getGatewayOptions,
+} from "../modules/gateway/gateway.catalog";
+import { uploadImageToMediaStorage } from "../utils/mediaStorage";
+import { APP_PATHS } from "../config/url.config";
 
 const router = Router();
 
-const SUPPORTED_GATEWAYS: GatewayName[] = ["sslcommerz", "bkash", "stripe"];
+const manualProofUpload = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype.startsWith("image/")) {
+      return cb(new Error("Screenshot must be an image file"));
+    }
+    cb(null, true);
+  },
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+  },
+});
+
+const manualQrUpload = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype.startsWith("image/")) {
+      return cb(new Error("QR image must be an image file"));
+    }
+    cb(null, true);
+  },
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+  },
+});
+
+const SUPPORTED_GATEWAYS: GatewayName[] = GATEWAY_NAMES;
 
 const getHeaderValue = (header: string | string[] | undefined): string => {
   if (!header) return "";
@@ -43,10 +77,7 @@ const getValidGatewayNames = (
   const valid: GatewayName[] = [];
   const invalidReasons: string[] = [];
 
-  const enabled: GatewayName[] = [];
-  if (project?.gateways?.sslcommerz?.enabled) enabled.push("sslcommerz");
-  if (project?.gateways?.bkash?.enabled) enabled.push("bkash");
-  if (project?.gateways?.stripe?.enabled) enabled.push("stripe");
+  const enabled = getEnabledGatewayNames(project as any);
 
   enabled.forEach((gateway) => {
     try {
@@ -60,6 +91,43 @@ const getValidGatewayNames = (
   });
 
   return { valid, invalidReasons };
+};
+
+const isTruthy = (value: any): boolean => {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return normalized === "on" || normalized === "true" || normalized === "1";
+};
+
+const getManualPaymentInfo = (manual: any) => {
+  const displayName = String(manual?.displayName || "Manual Payment").trim();
+  const qrImageUrl = String(manual?.qrImageUrl || "").trim();
+  const walletNumber = String(manual?.walletNumber || "").trim();
+  const bankName = String(manual?.bankName || "").trim();
+  const bankAccountNo = String(manual?.bankAccountNo || "").trim();
+  const routingNo = String(manual?.routingNo || "").trim();
+  const instructions = String(manual?.instructions || "").trim();
+
+  const details: string[] = [];
+  details.push(displayName || "Manual Payment");
+  if (walletNumber) details.push(`bKash/Wallet Number: ${walletNumber}`);
+  if (bankName) details.push(`Bank Name: ${bankName}`);
+  if (bankAccountNo) details.push(`Bank Account No: ${bankAccountNo}`);
+  if (routingNo) details.push(`Routing No: ${routingNo}`);
+
+  const infoText = details.join("\n");
+
+  return {
+    displayName,
+    qrImageUrl,
+    walletNumber,
+    bankName,
+    bankAccountNo,
+    routingNo,
+    instructions,
+    infoText,
+  };
 };
 
 const isValidEmail = (value: string): boolean => {
@@ -99,6 +167,37 @@ router.get("/docs", (req: Request, res: Response) => {
   res.render("pages/docs", { title: "Documentation - Payment Engine" });
 });
 
+router.post(
+  "/media/manual-qr/upload",
+  sessionAuth,
+  manualQrUpload.single("file"),
+  async (req: Request, res: Response) => {
+    try {
+      const file = (req as any).file as Express.Multer.File | undefined;
+      if (!file) {
+        return res.status(400).json({
+          success: false,
+          message: "QR image file is required",
+        });
+      }
+
+      const uploaded = await uploadImageToMediaStorage(file, "manual-qr");
+      return res.status(200).json({
+        success: true,
+        message: "QR image uploaded successfully",
+        data: {
+          url: uploaded.url,
+        },
+      });
+    } catch (e: any) {
+      return res.status(400).json({
+        success: false,
+        message: e?.message || "Failed to upload QR image",
+      });
+    }
+  },
+);
+
 // Checkout page for end users to pick a gateway for a pending transaction
 router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
   try {
@@ -129,17 +228,20 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
       });
     }
 
-    const enabled: string[] = [];
-    if (project.gateways?.sslcommerz?.enabled) enabled.push("sslcommerz");
-    if (project.gateways?.bkash?.enabled) enabled.push("bkash");
-    if (project.gateways?.stripe?.enabled) enabled.push("stripe");
+    const { valid } = getValidGatewayNames(project);
+    const manualConfig = getManualPaymentInfo(
+      (project as any)?.gateways?.manual,
+    );
 
     res.render("pages/checkout", {
       title: "Checkout",
       transaction: tx,
       project,
-      gateways: enabled,
+      checkoutBasePath: APP_PATHS.checkoutBase,
+      gatewayOptions: getGatewayOptions(valid),
+      manualConfig,
       isPending: tx.status === "pending",
+      validationError: null,
     });
   } catch (e: any) {
     console.error("Checkout load error:", e);
@@ -155,6 +257,7 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
 // Endpoint to initialize a chosen gateway for an existing transaction
 router.post(
   "/checkout/:transactionId/pay",
+  manualProofUpload.single("manualScreenshot"),
   async (req: Request, res: Response) => {
     try {
       const transactionId = req.params.transactionId as string;
@@ -163,7 +266,38 @@ router.post(
         .trim()
         .toLowerCase() as GatewayName;
       if (!gateway) {
-        throw new Error("Please choose a payment method.");
+        if (expectsJson(req)) {
+          throw new Error("Please choose a payment method.");
+        }
+
+        const tx = await Transaction.findOne({ transactionId }).lean();
+        if (!tx) {
+          throw new Error("Payment request not found or expired");
+        }
+
+        const project = await Project.findOne({
+          projectId: tx.projectId,
+        })
+          .select("projectName projectId gateways successUrl failUrl cancelUrl")
+          .lean();
+        if (!project) {
+          throw new Error("Project not found.");
+        }
+
+        const { valid } = getValidGatewayNames(project);
+        const manualConfig = getManualPaymentInfo(
+          (project as any)?.gateways?.manual,
+        );
+        return res.status(400).render("pages/checkout", {
+          title: "Checkout",
+          transaction: tx,
+          project,
+          checkoutBasePath: APP_PATHS.checkoutBase,
+          gatewayOptions: getGatewayOptions(valid),
+          manualConfig,
+          isPending: tx.status === "pending",
+          validationError: "Please select a payment gateway before continuing.",
+        });
       }
       if (!SUPPORTED_GATEWAYS.includes(gateway)) {
         throw new Error("Invalid payment gateway selected.");
@@ -191,6 +325,70 @@ router.post(
         throw new Error(
           e?.message || "Selected payment gateway is not configured",
         );
+      }
+
+      if (gateway === "manual") {
+        const manualTransactionId = String(
+          (req.body as any)?.manualTransactionId || "",
+        ).trim();
+        if (!manualTransactionId) {
+          throw new Error("Manual transaction ID is required");
+        }
+
+        const uploadedFile = (req as any).file as
+          | Express.Multer.File
+          | undefined;
+        const uploadedMedia = uploadedFile
+          ? await uploadImageToMediaStorage(uploadedFile, "manual-payments")
+          : null;
+        const screenshotUrl = uploadedMedia?.url;
+
+        const manualConfig = getManualPaymentInfo(
+          (project as any)?.gateways?.manual,
+        );
+
+        await Transaction.updateOne(
+          { transactionId, status: "pending" },
+          {
+            gateway: "manual",
+            paymentData: {
+              mode: "manual",
+              displayName: manualConfig.displayName,
+              paymentInfo: manualConfig.infoText,
+              qrImageUrl: manualConfig.qrImageUrl,
+              userSubmission: {
+                transactionId: manualTransactionId,
+                screenshotUrl,
+                submittedAt: new Date().toISOString(),
+              },
+            },
+            verificationData: {
+              status: "awaiting_admin_approval",
+              manualTransactionId,
+              screenshotUrl,
+              submittedAt: new Date(),
+            },
+          },
+        );
+
+        const pendingUrl = `${project.successUrl}?transactionId=${transactionId}&status=pending&gateway=manual`;
+
+        if (expectsJson(req)) {
+          return res.status(200).json({
+            success: true,
+            message:
+              "Manual payment submitted. Your order is pending admin verification.",
+            data: {
+              transactionId,
+              status: "pending",
+              manualTransactionId,
+              screenshotUrl,
+              redirectUrl: pendingUrl,
+            },
+          });
+        }
+
+        return res.redirect(pendingUrl);
       }
 
       const init = await PaymentService.initializeGatewayForTransaction(
@@ -362,20 +560,18 @@ router.post(
       const ssl = gw.sslcommerz || {};
       const bk = gw.bkash || {};
       const st = gw.stripe || {};
-
-      const parseEnabled = (v: any) => v === "on" || v === true || v === "true";
+      const mn = gw.manual || {};
 
       const gateways: any = {
         sslcommerz: {
-          enabled:
-            parseEnabled(ssl.enabled) || parseEnabled(body.sslcommerzEnabled),
+          enabled: isTruthy(ssl.enabled) || isTruthy(body.sslcommerzEnabled),
           storeId: ssl.storeId ?? body.sslStoreId,
           storePass: ssl.storePass ?? body.sslStorePass,
           paymentApi: ssl.paymentApi ?? body.sslPaymentApi,
           validationApi: ssl.validationApi ?? body.sslValidationApi,
         },
         bkash: {
-          enabled: parseEnabled(bk.enabled) || parseEnabled(body.bkashEnabled),
+          enabled: isTruthy(bk.enabled) || isTruthy(body.bkashEnabled),
           appKey: bk.appKey ?? body.bkashAppKey,
           appSecret: bk.appSecret ?? body.bkashAppSecret,
           username: bk.username ?? body.bkashUsername,
@@ -383,9 +579,23 @@ router.post(
           callbackUrl: bk.callbackUrl ?? body.bkashCallbackUrl,
         },
         stripe: {
-          enabled: parseEnabled(st.enabled) || parseEnabled(body.stripeEnabled),
+          enabled: isTruthy(st.enabled) || isTruthy(body.stripeEnabled),
           secretKey: st.secretKey ?? body.stripeSecretKey,
           webhookSecret: st.webhookSecret ?? body.stripeWebhookSecret,
+          configVersion:
+            (st.configVersion ?? body.stripeConfigVersion ?? "v1") === "v2"
+              ? "v2"
+              : "v1",
+        },
+        manual: {
+          enabled: isTruthy(mn.enabled) || isTruthy(body.manualEnabled),
+          displayName: mn.displayName ?? body.manualDisplayName ?? "Manual",
+          qrImageUrl: mn.qrImageUrl ?? body.manualQrImageUrl,
+          walletNumber: mn.walletNumber ?? body.manualWalletNumber,
+          bankName: mn.bankName ?? body.manualBankName,
+          bankAccountNo: mn.bankAccountNo ?? body.manualBankAccountNo,
+          routingNo: mn.routingNo ?? body.manualRoutingNo,
+          instructions: mn.instructions ?? body.manualInstructions,
         },
       };
 
@@ -472,7 +682,6 @@ router.post(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      const parseEnabled = (v: any) => v === "on" || v === true;
       const isNonEmpty = (v: any) =>
         typeof v === "string" && v.trim().length > 0;
 
@@ -518,6 +727,15 @@ router.post(
         stripeEnabled,
         stripeSecretKey,
         stripeWebhookSecret,
+        stripeConfigVersion,
+        manualEnabled,
+        manualDisplayName,
+        manualQrImageUrl,
+        manualWalletNumber,
+        manualBankName,
+        manualBankAccountNo,
+        manualRoutingNo,
+        manualInstructions,
         successUrl,
         failUrl,
         cancelUrl,
@@ -536,7 +754,7 @@ router.post(
       const mergedGateways: any = {
         sslcommerz: {
           ...(existing as any).gateways?.sslcommerz,
-          enabled: parseEnabled(sslcommerzEnabled),
+          enabled: isTruthy(sslcommerzEnabled),
           storeId: sslStoreId,
           paymentApi: sslPaymentApi,
           validationApi: sslValidationApi,
@@ -546,7 +764,7 @@ router.post(
         },
         bkash: {
           ...(existing as any).gateways?.bkash,
-          enabled: parseEnabled(bkashEnabled),
+          enabled: isTruthy(bkashEnabled),
           appKey: bkashAppKey,
           username: bkashUsername,
           callbackUrl: bkashCallbackUrl,
@@ -559,13 +777,39 @@ router.post(
         },
         stripe: {
           ...(existing as any).gateways?.stripe,
-          enabled: parseEnabled(stripeEnabled),
+          enabled: isTruthy(stripeEnabled),
           secretKey: isNonEmpty(stripeSecretKey)
             ? stripeSecretKey
             : (existing as any).gateways?.stripe?.secretKey,
           webhookSecret: isNonEmpty(stripeWebhookSecret)
             ? stripeWebhookSecret
             : (existing as any).gateways?.stripe?.webhookSecret,
+          configVersion: stripeConfigVersion === "v2" ? "v2" : "v1",
+        },
+        manual: {
+          ...(existing as any).gateways?.manual,
+          enabled: isTruthy(manualEnabled),
+          displayName: isNonEmpty(manualDisplayName)
+            ? manualDisplayName
+            : ((existing as any).gateways?.manual?.displayName ?? "Manual"),
+          qrImageUrl: isNonEmpty(manualQrImageUrl)
+            ? manualQrImageUrl
+            : ((existing as any).gateways?.manual?.qrImageUrl ?? ""),
+          walletNumber: isNonEmpty(manualWalletNumber)
+            ? manualWalletNumber
+            : ((existing as any).gateways?.manual?.walletNumber ?? ""),
+          bankName: isNonEmpty(manualBankName)
+            ? manualBankName
+            : ((existing as any).gateways?.manual?.bankName ?? ""),
+          bankAccountNo: isNonEmpty(manualBankAccountNo)
+            ? manualBankAccountNo
+            : ((existing as any).gateways?.manual?.bankAccountNo ?? ""),
+          routingNo: isNonEmpty(manualRoutingNo)
+            ? manualRoutingNo
+            : ((existing as any).gateways?.manual?.routingNo ?? ""),
+          instructions: isNonEmpty(manualInstructions)
+            ? manualInstructions
+            : ((existing as any).gateways?.manual?.instructions ?? ""),
         },
       };
 
@@ -817,6 +1061,10 @@ router.post(
       } else if (gatewayType === "stripe") {
         const secretKey = (req.body.stripeSecretKey || "").trim();
         const webhookSecret = (req.body.stripeWebhookSecret || "").trim();
+        const configVersion =
+          String(req.body.stripeConfigVersion || "v1").trim() === "v2"
+            ? "v2"
+            : "v1";
 
         if (!secretKey) {
           throw new Error("Stripe Secret Key is required");
@@ -826,6 +1074,26 @@ router.post(
           enabled: true,
           secretKey,
           webhookSecret: webhookSecret || undefined,
+          configVersion,
+        } as any;
+      } else if (gatewayType === "manual") {
+        const displayName = (req.body.manualDisplayName || "Manual").trim();
+        const qrImageUrl = (req.body.manualQrImageUrl || "").trim();
+        const walletNumber = (req.body.manualWalletNumber || "").trim();
+        const bankName = (req.body.manualBankName || "").trim();
+        const bankAccountNo = (req.body.manualBankAccountNo || "").trim();
+        const routingNo = (req.body.manualRoutingNo || "").trim();
+        const instructions = (req.body.manualInstructions || "").trim();
+
+        project.gateways.manual = {
+          enabled: true,
+          displayName: displayName || "Manual",
+          qrImageUrl: qrImageUrl || undefined,
+          walletNumber: walletNumber || undefined,
+          bankName: bankName || undefined,
+          bankAccountNo: bankAccountNo || undefined,
+          routingNo: routingNo || undefined,
+          instructions: instructions || undefined,
         } as any;
       } else {
         throw new Error("Invalid gateway type");
@@ -869,6 +1137,8 @@ router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
       page: result.page,
       totalPages: result.totalPages,
       filters: req.query,
+      success: req.query.success || null,
+      error: req.query.error || null,
     });
   } catch (e) {
     res.render("pages/error", {
@@ -879,6 +1149,63 @@ router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
     });
   }
 });
+
+router.post(
+  "/payments/:transactionId/approve-manual",
+  sessionAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const transactionId = String(req.params.transactionId || "").trim();
+      if (!transactionId) throw new Error("Transaction ID is required");
+
+      const payment = await Transaction.findOne({ transactionId });
+      if (!payment) throw new Error("Transaction not found");
+      if (payment.status !== "pending") {
+        throw new Error("Only pending payments can be approved");
+      }
+      if (payment.gateway !== "manual") {
+        throw new Error(
+          "Only manual payments can be approved from this action",
+        );
+      }
+
+      await Transaction.updateOne(
+        { transactionId, status: "pending", gateway: "manual" },
+        {
+          status: "success",
+          paidAt: new Date(),
+          $set: {
+            "verificationData.status": "approved",
+            "verificationData.approvedAt": new Date(),
+            "verificationData.approvedBy": req.session?.admin?.email,
+          },
+        },
+      );
+
+      if (expectsJson(req)) {
+        return res.status(200).json({
+          success: true,
+          message: "Manual payment approved successfully",
+        });
+      }
+
+      return res.redirect(
+        "/payments?success=Manual payment approved successfully",
+      );
+    } catch (e: any) {
+      if (expectsJson(req)) {
+        return res.status(400).json({
+          success: false,
+          message: e?.message || "Failed to approve manual payment",
+        });
+      }
+
+      return res.redirect(
+        `/payments?error=${encodeURIComponent(e?.message || "Failed to approve manual payment")}`,
+      );
+    }
+  },
+);
 
 // Gateway testing interface for admins to quickly verify configured gateways
 router.get(
@@ -898,7 +1225,7 @@ router.get(
         error: null,
         formData: {
           projectId: "",
-          amount: "50",
+          amount: "100",
           customerName: "Test User",
           customerEmail: "test@example.com",
           customerPhone: "01700000000",
@@ -998,7 +1325,7 @@ router.post(
         error: e?.message || "Failed to create test payment",
         formData: {
           projectId: String((req.body as any)?.projectId || ""),
-          amount: String((req.body as any)?.amount || "50"),
+          amount: String((req.body as any)?.amount || "100"),
           customerName: String((req.body as any)?.customerName || "Test User"),
           customerEmail: String(
             (req.body as any)?.customerEmail || "test@example.com",
