@@ -18,6 +18,43 @@ interface ISslCommerzPaymentInit {
   productProfile?: string;
 }
 
+const getHttpStatusHint = (status: number): string => {
+  if (status === 400) {
+    return "Check transaction payload and required fields.";
+  }
+  if (status === 401 || status === 403) {
+    return "Check SSLCommerz store ID/store password credentials.";
+  }
+  if (status === 404) {
+    return "Check SSLCommerz payment API URL in project gateway settings.";
+  }
+  if (status >= 500) {
+    return "SSLCommerz is unavailable right now. Please try again shortly.";
+  }
+  return "Please verify SSLCommerz configuration and try again.";
+};
+
+const getResponseDetails = async (res: Response): Promise<string> => {
+  try {
+    const contentType = res.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const data = await res.json();
+      const reason =
+        data?.failedreason ||
+        data?.error ||
+        data?.message ||
+        data?.status ||
+        "";
+      return String(reason || "").trim();
+    }
+
+    const text = (await res.text()).trim();
+    return text.slice(0, 180);
+  } catch {
+    return "";
+  }
+};
+
 const sslCommerzPaymentInit = async (payload: ISslCommerzPaymentInit) => {
   const formBody = new URLSearchParams({
     store_id: payload.storeId,
@@ -40,17 +77,36 @@ const sslCommerzPaymentInit = async (payload: ISslCommerzPaymentInit) => {
     product_profile: payload.productProfile ?? "general",
   }).toString();
 
-  const res = await fetch(payload.paymentApi, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: formBody,
-  });
-
-  if (!res.ok) {
-    throw new Error(`SSLCommerz gateway error: ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(payload.paymentApi, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formBody,
+    });
+  } catch {
+    throw new Error(
+      "Unable to reach SSLCommerz gateway. Check internet access and payment API URL.",
+    );
   }
 
-  const paymentData = await res.json();
+  if (!res.ok) {
+    const hint = getHttpStatusHint(res.status);
+    const details = await getResponseDetails(res);
+    const detailText = details ? ` Details: ${details}` : "";
+    throw new Error(
+      `SSLCommerz request failed (${res.status}). ${hint}${detailText}`,
+    );
+  }
+
+  let paymentData: any;
+  try {
+    paymentData = await res.json();
+  } catch {
+    throw new Error(
+      "SSLCommerz returned an invalid response format. Please verify gateway API settings.",
+    );
+  }
 
   if (!paymentData?.GatewayPageURL) {
     const reason =
@@ -82,7 +138,12 @@ const validatePayment = async (
     const res = await fetch(`${validationApi}?${params.toString()}`);
 
     if (!res.ok) {
-      throw new Error("Validation request failed");
+      const hint = getHttpStatusHint(res.status);
+      const details = await getResponseDetails(res);
+      const detailText = details ? ` Details: ${details}` : "";
+      throw new Error(
+        `SSLCommerz validation failed (${res.status}). ${hint}${detailText}`,
+      );
     }
 
     const data = await res.json();

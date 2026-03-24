@@ -12,8 +12,80 @@ import { ProjectServices } from "../modules/project/project.service";
 import { PaymentService } from "../modules/payment/payment.service";
 import { decryptProjectSecret } from "../utils/secretVault";
 import { Admin } from "../modules/admin/admin.model";
+import { GatewayName } from "../modules/transaction/transaction.interface";
 
 const router = Router();
+
+const SUPPORTED_GATEWAYS: GatewayName[] = ["sslcommerz", "bkash", "stripe"];
+
+const getHeaderValue = (header: string | string[] | undefined): string => {
+  if (!header) return "";
+  return Array.isArray(header) ? header.join(",") : header;
+};
+
+const expectsJson = (req: Request): boolean => {
+  const accept = getHeaderValue(req.headers.accept).toLowerCase();
+  const contentType = getHeaderValue(req.headers["content-type"]).toLowerCase();
+  const requestedWith = getHeaderValue(
+    req.headers["x-requested-with"],
+  ).toLowerCase();
+
+  return (
+    requestedWith === "xmlhttprequest" ||
+    accept.includes("application/json") ||
+    contentType.includes("application/json")
+  );
+};
+
+const getValidGatewayNames = (
+  project: any,
+): { valid: GatewayName[]; invalidReasons: string[] } => {
+  const valid: GatewayName[] = [];
+  const invalidReasons: string[] = [];
+
+  const enabled: GatewayName[] = [];
+  if (project?.gateways?.sslcommerz?.enabled) enabled.push("sslcommerz");
+  if (project?.gateways?.bkash?.enabled) enabled.push("bkash");
+  if (project?.gateways?.stripe?.enabled) enabled.push("stripe");
+
+  enabled.forEach((gateway) => {
+    try {
+      GatewayFactory.getGateway(gateway, project);
+      valid.push(gateway);
+    } catch (e: any) {
+      invalidReasons.push(
+        `${gateway}: ${e?.message || "invalid configuration"}`,
+      );
+    }
+  });
+
+  return { valid, invalidReasons };
+};
+
+const isValidEmail = (value: string): boolean => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+};
+
+const sendErrorResponse = (
+  req: Request,
+  res: Response,
+  statusCode: number,
+  message: string,
+) => {
+  if (expectsJson(req)) {
+    return res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+
+  return res.status(statusCode).render("pages/error", {
+    title: "Error",
+    errorCode: statusCode,
+    errorMessage: message,
+    admin: req.session?.admin,
+  });
+};
 
 // Public Pages
 
@@ -86,8 +158,16 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const transactionId = req.params.transactionId as string;
-      const { gateway } = req.body as any;
-      if (!gateway) return res.redirect(`/checkout/${transactionId}`);
+      const rawGateway = (req.body as any)?.gateway;
+      const gateway = String(rawGateway || "")
+        .trim()
+        .toLowerCase() as GatewayName;
+      if (!gateway) {
+        throw new Error("Please choose a payment method.");
+      }
+      if (!SUPPORTED_GATEWAYS.includes(gateway)) {
+        throw new Error("Invalid payment gateway selected.");
+      }
 
       // Ensure the Transaction exists and is pending
       const tx = await Transaction.findOne({ transactionId }).lean();
@@ -98,19 +178,43 @@ router.post(
         throw new Error("Transaction already finalised");
       }
 
+      const project = await Project.findOne({ projectId: tx.projectId }).select(
+        "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey",
+      );
+      if (!project) {
+        throw new Error("Project not found for this transaction");
+      }
+
+      try {
+        GatewayFactory.getGateway(gateway, project as any);
+      } catch (e: any) {
+        throw new Error(
+          e?.message || "Selected payment gateway is not configured",
+        );
+      }
+
       const init = await PaymentService.initializeGatewayForTransaction(
         transactionId,
         gateway,
       );
+
+      if (expectsJson(req)) {
+        return res.status(200).json({
+          success: true,
+          message: "Gateway initialized successfully",
+          data: init,
+        });
+      }
+
       // Redirect the user to the gateway URL
-      res.redirect(init.gatewayUrl);
+      return res.redirect(init.gatewayUrl);
     } catch (e: any) {
-      res.render("pages/error", {
-        title: "Error",
-        errorCode: 400,
-        errorMessage: e?.message || "Failed to start payment.",
-        admin: req.session?.admin,
-      });
+      return sendErrorResponse(
+        req,
+        res,
+        400,
+        e?.message || "Failed to start payment.",
+      );
     }
   },
 );
@@ -792,6 +896,13 @@ router.get(
         projects,
         testResult: null,
         error: null,
+        formData: {
+          projectId: "",
+          amount: "50",
+          customerName: "Test User",
+          customerEmail: "test@example.com",
+          customerPhone: "01700000000",
+        },
       });
     } catch (e: any) {
       res.render("pages/error", {
@@ -811,21 +922,59 @@ router.post(
     try {
       const { projectId, amount, customerName, customerEmail, customerPhone } =
         req.body as any;
-      if (!projectId) throw new Error("Project is required");
-      const project = await Project.findById(projectId).select(
+
+      const cleanProjectId = String(projectId || "").trim();
+      const cleanName = String(customerName || "").trim();
+      const cleanEmail = String(customerEmail || "").trim();
+      const cleanPhone = String(customerPhone || "").trim();
+      const parsedAmount = Number.parseFloat(String(amount || ""));
+
+      if (!cleanProjectId) throw new Error("Project is required");
+      if (!Types.ObjectId.isValid(cleanProjectId)) {
+        throw new Error("Invalid project selection");
+      }
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        throw new Error("Amount must be a valid positive number");
+      }
+      if (!cleanName) throw new Error("Customer name is required");
+      if (!cleanEmail || !isValidEmail(cleanEmail)) {
+        throw new Error("A valid customer email is required");
+      }
+      if (!cleanPhone) throw new Error("Customer phone is required");
+
+      const project = await Project.findById(cleanProjectId).select(
         "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey",
       );
       if (!project) throw new Error("Project not found");
 
+      const { valid, invalidReasons } = getValidGatewayNames(project);
+      if (valid.length === 0) {
+        const detail =
+          invalidReasons.length > 0
+            ? ` Details: ${invalidReasons.join(" | ")}`
+            : " Enable and configure at least one gateway in project settings.";
+        throw new Error(
+          `No valid payment gateway is configured for this project.${detail}`,
+        );
+      }
+
       const input = {
-        amount: parseFloat(amount) || 1,
+        amount: parsedAmount,
         currency: "BDT",
-        customerName: customerName || "Test User",
-        customerEmail: customerEmail || "test@example.com",
-        customerPhone: customerPhone || "01700000000",
+        customerName: cleanName,
+        customerEmail: cleanEmail,
+        customerPhone: cleanPhone,
       } as any;
 
       const created = await PaymentService.createPayment(input, project as any);
+
+      if (expectsJson(req)) {
+        return res.status(200).json({
+          success: true,
+          message: "Test payment created successfully",
+          data: created,
+        });
+      }
 
       // Redirect admin to the checkout page so they can pick gateway and complete payment
       return res.redirect(created.checkoutUrl);
@@ -834,12 +983,30 @@ router.post(
         .select("projectName projectId gateways")
         .lean();
 
-      res.render("pages/gateway-test", {
+      if (expectsJson(req)) {
+        return res.status(400).json({
+          success: false,
+          message: e?.message || "Failed to create test payment",
+        });
+      }
+
+      return res.render("pages/gateway-test", {
         title: "Gateway Test",
         admin: req.session.admin,
         projects,
         testResult: null,
         error: e?.message || "Failed to create test payment",
+        formData: {
+          projectId: String((req.body as any)?.projectId || ""),
+          amount: String((req.body as any)?.amount || "50"),
+          customerName: String((req.body as any)?.customerName || "Test User"),
+          customerEmail: String(
+            (req.body as any)?.customerEmail || "test@example.com",
+          ),
+          customerPhone: String(
+            (req.body as any)?.customerPhone || "01700000000",
+          ),
+        },
       });
     }
   },

@@ -18,6 +18,37 @@ const sanitizeGatewayData = (raw: any) => {
   return copy;
 };
 
+const normalizeGatewayInitError = (gatewayName: GatewayName, error: any) => {
+  const rawMessage = String(
+    error?.message || "Payment gateway request failed",
+  ).trim();
+
+  if (gatewayName === "stripe") {
+    const lower = rawMessage.toLowerCase();
+    if (lower.includes("minimum amount") || lower.includes("at least")) {
+      return rawMessage;
+    }
+    if (lower.includes("stripe rejected the request")) {
+      return rawMessage;
+    }
+  }
+
+  if (rawMessage.includes("404")) {
+    if (gatewayName === "sslcommerz") {
+      return `Unable to start SSLCommerz configured API endpoint was not found (404). Please verify payment API URL in project settings.`;
+    }
+    if (gatewayName === "bkash") {
+      return `Unable to start bKash configured API endpoint was not found (404). Please verify bKash base URL/configuration.`;
+    }
+  }
+
+  if (rawMessage.toLowerCase().includes("authentication")) {
+    return `Unable to start ${gatewayName} payment due to authentication failure. Please verify gateway credentials.`;
+  }
+
+  return rawMessage;
+};
+
 const createPayment = async (input: CreatePaymentInput, project: IProject) => {
   const transactionId = input.transactionId ?? generateTransactionId();
   const baseUrl = process.env.SERVER_URL;
@@ -77,32 +108,36 @@ const initializeGatewayForTransaction = async (
 
   let init: any;
 
-  if (gatewayName === "sslcommerz") {
-    init = await gateway.createPayment({
-      amount: tx.amount,
-      transactionId: tx.transactionId,
-      successUrl: `${baseUrl}/api/v1/payment/success`,
-      failUrl: `${baseUrl}/api/v1/payment/fail`,
-      cancelUrl: `${baseUrl}/api/v1/payment/cancel`,
-      customerName: tx.customerName,
-      customerEmail: tx.customerEmail,
-      customerPhone: tx.customerPhone,
-    });
-  } else if (gatewayName === "bkash") {
-    init = await gateway.createPayment({
-      amount: tx.amount,
-      currency: (tx.currency ?? "BDT").toUpperCase(),
-      transactionId: tx.transactionId,
-    });
-  } else if (gatewayName === "stripe") {
-    init = await gateway.createPayment({
-      amount: tx.amount,
-      currency: (tx.currency ?? "BDT").toUpperCase(),
-      transactionId: tx.transactionId,
-      projectId: project.projectId,
-      successUrl: `${project.successUrl}?transactionId=${tx.transactionId}`,
-      cancelUrl: `${project.cancelUrl}?transactionId=${tx.transactionId}`,
-    });
+  try {
+    if (gatewayName === "sslcommerz") {
+      init = await gateway.createPayment({
+        amount: tx.amount,
+        transactionId: tx.transactionId,
+        successUrl: `${baseUrl}/api/v1/payment/success`,
+        failUrl: `${baseUrl}/api/v1/payment/fail`,
+        cancelUrl: `${baseUrl}/api/v1/payment/cancel`,
+        customerName: tx.customerName,
+        customerEmail: tx.customerEmail,
+        customerPhone: tx.customerPhone,
+      });
+    } else if (gatewayName === "bkash") {
+      init = await gateway.createPayment({
+        amount: tx.amount,
+        currency: (tx.currency ?? "BDT").toUpperCase(),
+        transactionId: tx.transactionId,
+      });
+    } else if (gatewayName === "stripe") {
+      init = await gateway.createPayment({
+        amount: tx.amount,
+        currency: (tx.currency ?? "BDT").toUpperCase(),
+        transactionId: tx.transactionId,
+        projectId: project.projectId,
+        successUrl: `${project.successUrl}?transactionId=${tx.transactionId}`,
+        cancelUrl: `${project.cancelUrl}?transactionId=${tx.transactionId}`,
+      });
+    }
+  } catch (error: any) {
+    throw new AppError(400, normalizeGatewayInitError(gatewayName, error));
   }
 
   if (!init?.success) {

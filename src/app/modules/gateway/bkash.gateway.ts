@@ -17,6 +17,29 @@ type BkashTokenResponse = {
   refresh_token?: string;
 };
 
+const getBkashStatusHint = (status: number): string => {
+  if (status === 400) return "Check request payload and bKash gateway fields.";
+  if (status === 401 || status === 403) {
+    return "Check bKash app key/secret and username/password.";
+  }
+  if (status === 404) {
+    return "Check bKash base URL and API path configuration.";
+  }
+  if (status >= 500) {
+    return "bKash service is temporarily unavailable. Please try again.";
+  }
+  return "Please verify bKash gateway configuration.";
+};
+
+const getResponseText = async (res: Response): Promise<string> => {
+  try {
+    const text = (await res.text()).trim();
+    return text.slice(0, 180);
+  } catch {
+    return "";
+  }
+};
+
 export const createBkashGateway = (
   creds: BkashGatewayCredentials,
 ): IPaymentGateway => {
@@ -26,23 +49,34 @@ export const createBkashGateway = (
     "https://tokenized.sandbox.bka.sh/v1.2.0-beta";
 
   const getToken = async (): Promise<BkashTokenResponse> => {
-    const res = await fetch(`${baseUrl}/tokenized/checkout/token/grant`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        username: creds.username,
-        password: creds.password,
-      } as any,
-      body: JSON.stringify({
-        app_key: creds.appKey,
-        app_secret: creds.appSecret,
-      }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/tokenized/checkout/token/grant`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          username: creds.username,
+          password: creds.password,
+        } as any,
+        body: JSON.stringify({
+          app_key: creds.appKey,
+          app_secret: creds.appSecret,
+        }),
+      });
+    } catch {
+      throw new Error(
+        "Unable to reach bKash gateway. Check internet access and bKash base URL.",
+      );
+    }
 
     if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`bKash token grant failed: ${res.status} ${text}`);
+      const text = await getResponseText(res);
+      const hint = getBkashStatusHint(res.status);
+      const detailText = text ? ` Details: ${text}` : "";
+      throw new Error(
+        `bKash token grant failed (${res.status}). ${hint}${detailText}`,
+      );
     }
 
     return (await res.json()) as BkashTokenResponse;
@@ -51,20 +85,31 @@ export const createBkashGateway = (
   const postWithToken = async <T>(path: string, body: unknown): Promise<T> => {
     const token = await getToken();
 
-    const res = await fetch(`${baseUrl}${path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: token.id_token,
-        "X-APP-Key": creds.appKey,
-      },
-      body: JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: token.id_token,
+          "X-APP-Key": creds.appKey,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error(
+        "Unable to reach bKash gateway during payment request. Please try again.",
+      );
+    }
 
     if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`bKash request failed: ${res.status} ${text}`);
+      const text = await getResponseText(res);
+      const hint = getBkashStatusHint(res.status);
+      const detailText = text ? ` Details: ${text}` : "";
+      throw new Error(
+        `bKash request failed (${res.status}). ${hint}${detailText}`,
+      );
     }
 
     return (await res.json()) as T;
