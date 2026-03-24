@@ -9,6 +9,13 @@
     </div>
 
     <div class="p-4">
+      <% if (success) { %>
+      <div class="alert alert-success" role="alert"><%= success %></div>
+      <% } %>
+      <% if (error) { %>
+      <div class="alert alert-danger" role="alert"><%= error %></div>
+      <% } %>
+
       <!-- Filters -->
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
@@ -88,11 +95,27 @@
                   <th>Amount</th>
                   <th>Status</th>
                   <th>Date</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 <% payments.forEach(function(p) { %>
                 <tr>
+                  <% const detailsPayload = {
+                    transactionId: p.transactionId,
+                    projectId: p.projectId,
+                    gateway: p.gateway || '',
+                    amount: p.amount,
+                    currency: p.currency,
+                    status: p.status,
+                    customerName: p.customerName,
+                    customerEmail: p.customerEmail,
+                    customerPhone: p.customerPhone,
+                    createdAt: p.createdAt,
+                    paidAt: p.paidAt,
+                    paymentData: p.paymentData || null,
+                    verificationData: p.verificationData || null,
+                  }; %>
                   <td><code class="small"><%= p.transactionId %></code></td>
                   <td class="small"><%= p.projectId %></td>
                   <td class="small text-muted"><%= p.gateway ? p.gateway : '—' %></td>
@@ -112,6 +135,25 @@
                     <% } %>
                   </td>
                   <td class="small text-muted"><%= new Date(p.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) %></td>
+                  <td>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        title="View transaction details"
+                        data-bs-toggle="modal"
+                        data-bs-target="#transactionDetailsModal"
+                        data-transaction='<%= JSON.stringify(detailsPayload) %>'
+                      >
+                        <i class="bi bi-eye"></i>
+                      </button>
+                      <% if (p.gateway === 'manual' && p.status === 'pending') { %>
+                        <form method="POST" action="/payments/<%= p.transactionId %>/approve-manual" onsubmit="return confirm('Approve this manual payment?');">
+                          <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </td>
                 </tr>
                 <% }); %>
               </tbody>
@@ -144,6 +186,147 @@
   </div>
 </div>
 
+<div class="modal fade" id="transactionDetailsModal" tabindex="-1" aria-labelledby="transactionDetailsLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold" id="transactionDetailsLabel">Transaction Details</h5>
+          <p class="text-muted small mb-0">Detailed payment and verification information</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body px-4 py-3">
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body py-3">
+                <div class="text-muted small mb-1">Status</div>
+                <div id="modalStatus">-</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body py-3">
+                <div class="text-muted small mb-1">Amount</div>
+                <div class="fw-bold fs-5" id="modalAmount">-</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body py-3">
+                <div class="text-muted small mb-1">Gateway</div>
+                <div class="fw-semibold text-capitalize" id="modalGateway">-</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="card border-0 h-100">
+              <div class="card-body border rounded-3">
+                <h6 class="fw-semibold mb-3">Transaction</h6>
+                <div class="d-flex justify-content-between align-items-start py-2 border-bottom">
+                  <span class="text-muted small">Transaction ID</span>
+                  <span class="fw-semibold" id="modalTransactionId">-</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-start py-2">
+                  <span class="text-muted small">Project ID</span>
+                  <span class="fw-semibold" id="modalProjectId">-</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="card border-0 h-100">
+              <div class="card-body border rounded-3">
+                <h6 class="fw-semibold mb-3">Timeline</h6>
+                
+                <div class="d-flex justify-content-between align-items-start py-2">
+                  <span class="text-muted small">Paid At</span>
+                  <span class="fw-semibold" id="modalCreatedAt">-</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="card border-0 h-100">
+              <div class="card-body border rounded-3">
+                <div class="text-muted small mb-1">Customer Name</div>
+                <div class="fw-semibold" id="modalCustomerName">-</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card border-0 h-100">
+              <div class="card-body border rounded-3">
+                <div class="text-muted small mb-1">Customer Email</div>
+                <div class="fw-semibold" id="modalCustomerEmail">-</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card border-0 h-100">
+              <div class="card-body border rounded-3">
+                <div class="text-muted small mb-1">Customer Phone</div>
+                <div class="fw-semibold" id="modalCustomerPhone">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3 d-none" id="modalManualProofSection">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-semibold">Manual Proof</h6>
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <div class="text-muted small mb-1">Manual Transaction ID</div>
+                <div class="fw-semibold" id="modalManualTransactionId">-</div>
+              </div>
+              <div>
+                <div class="text-muted small mb-2">Proof Image</div>
+                <div id="modalManualScreenshotEmpty" class="fw-semibold">-</div>
+                <div class="d-none" id="modalManualScreenshotPreviewWrap">
+                  <img
+                    id="modalManualScreenshotPreview"
+                    src=""
+                    alt="Manual payment screenshot"
+                    class="img-fluid rounded-3 border"
+                    style="max-height: 360px; width: 100%; object-fit: contain;"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3 d-none" id="modalVerificationSection">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-semibold">Verification Data</h6>
+            </div>
+            <div class="card-body py-2" id="modalVerificationData">-</div>
+          </div>
+        </div>
+
+        <div class="d-none" id="modalPaymentSection">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-semibold">Payment Data</h6>
+            </div>
+            <div class="card-body py-2" id="modalPaymentData">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   document.getElementById('clearFilter')?.addEventListener('click', function() {
     const form = this.closest('form');
@@ -156,6 +339,243 @@
     });
     form.submit();
   });
+
+  const transactionModal = document.getElementById('transactionDetailsModal');
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value || '-';
+  };
+
+  const hasData = (value) => {
+    if (value === null || value === undefined) return false;
+    if (typeof value === 'string') return value.trim() !== '';
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === 'object') return Object.keys(value).length > 0;
+    return true;
+  };
+
+  const getNested = (obj, path) => {
+    return path.split('.').reduce((acc, key) => (acc && acc[key] !== undefined ? acc[key] : undefined), obj);
+  };
+
+  const escapeHtml = (value) => {
+    return String(value)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  };
+
+  const renderDataCard = (containerId, value) => {
+    const container = document.getElementById(containerId);
+    if (!container) return false;
+
+    if (!value || (typeof value === 'object' && Object.keys(value).length === 0)) {
+      container.innerHTML = '<div class="text-muted small">-</div>';
+      return false;
+    }
+
+    if (typeof value !== 'object') {
+      container.innerHTML = `<div class="small"><span class="fw-semibold">Value:</span> ${escapeHtml(String(value))}</div>`;
+      return true;
+    }
+
+    const rows = Object.entries(value).map(([key, rowValue]) => {
+      const displayValue = rowValue && typeof rowValue === 'object'
+        ? JSON.stringify(rowValue)
+        : String(rowValue ?? '-');
+      const prettyKey = key
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]/g, ' ')
+        .replace(/\b\w/g, (match) => match.toUpperCase())
+        .trim();
+
+      return `
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 px-1 border-bottom">
+          <div class="text-muted small">${escapeHtml(prettyKey)}</div>
+          <div class="small text-end fw-semibold">${escapeHtml(displayValue)}</div>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = rows || '<div class="text-muted small">-</div>';
+    return rows.length > 0;
+  };
+
+  const pickFieldsFromPaths = (source, fields) => {
+    const picked = {};
+    fields.forEach(({ label, path }) => {
+      const value = getNested(source, path);
+      if (hasData(value)) {
+        picked[label] = value;
+      }
+    });
+    return picked;
+  };
+
+  const getImportantPaymentData = (tx) => {
+    const paymentData = tx && typeof tx === 'object' ? tx.paymentData : null;
+    if (!hasData(paymentData) || typeof paymentData !== 'object') {
+      return null;
+    }
+
+    const gateway = String(tx.gateway || '').toLowerCase();
+    let important = {};
+
+    if (gateway === 'sslcommerz') {
+      important = pickFieldsFromPaths(tx, [
+        { label: 'Transaction ID', path: 'paymentData.tran_id' },
+        { label: 'Gateway Transaction ID', path: 'paymentData.bank_tran_id' },
+        { label: 'Validation ID', path: 'paymentData.val_id' },
+        { label: 'Status', path: 'paymentData.status' },
+        { label: 'Amount', path: 'paymentData.amount' },
+        { label: 'Currency', path: 'paymentData.currency' },
+        { label: 'Card Type', path: 'paymentData.card_type' },
+        { label: 'Card Brand', path: 'paymentData.card_brand' },
+        { label: 'Card Issuer', path: 'paymentData.card_issuer' },
+        { label: 'Store Amount', path: 'paymentData.store_amount' },
+      ]);
+    } else if (gateway === 'stripe') {
+      important = pickFieldsFromPaths(tx, [
+        { label: 'Payment Intent ID', path: 'paymentData.paymentIntentId' },
+        { label: 'Payment Intent ID', path: 'paymentData.payment_intent' },
+        { label: 'Payment Intent ID', path: 'paymentData.paymentIntent.id' },
+        { label: 'Charge ID', path: 'paymentData.chargeId' },
+        { label: 'Charge ID', path: 'paymentData.charge' },
+        { label: 'Amount', path: 'paymentData.amount' },
+        { label: 'Amount Received', path: 'paymentData.amount_received' },
+        { label: 'Amount Received', path: 'paymentData.paymentIntent.amount_received' },
+        { label: 'Currency', path: 'paymentData.currency' },
+        { label: 'Status', path: 'paymentData.status' },
+        { label: 'Status', path: 'paymentData.paymentIntent.status' },
+        { label: 'Payment Method', path: 'paymentData.payment_method' },
+        { label: 'Payment Method', path: 'paymentData.paymentIntent.payment_method' },
+        { label: 'Receipt URL', path: 'paymentData.receipt_url' },
+      ]);
+    } else if (gateway === 'manual') {
+      important = pickFieldsFromPaths(tx, [
+        { label: 'Mode', path: 'paymentData.mode' },
+        { label: 'Display Name', path: 'paymentData.displayName' },
+        { label: 'Manual Transaction ID', path: 'paymentData.userSubmission.transactionId' },
+        { label: 'Submitted At', path: 'paymentData.userSubmission.submittedAt' },
+      ]);
+    } else {
+      important = pickFieldsFromPaths(tx, [
+        { label: 'Status', path: 'paymentData.status' },
+        { label: 'Transaction ID', path: 'paymentData.transactionId' },
+        { label: 'Amount', path: 'paymentData.amount' },
+        { label: 'Currency', path: 'paymentData.currency' },
+        { label: 'Payment Method', path: 'paymentData.paymentMethod' },
+      ]);
+    }
+
+    if (Object.keys(important).length > 0) {
+      return important;
+    }
+
+    const fallback = {};
+    Object.entries(paymentData)
+      .filter(([_key, value]) => typeof value !== 'object' && hasData(value))
+      .slice(0, 8)
+      .forEach(([key, value]) => {
+        fallback[key] = value;
+      });
+
+    return Object.keys(fallback).length > 0 ? fallback : null;
+  };
+
+  if (transactionModal) {
+    const renderStatusBadge = (status) => {
+      const statusMap = {
+        success: 'bg-success',
+        pending: 'bg-warning text-dark',
+        failed: 'bg-danger',
+        cancelled: 'bg-secondary',
+      };
+      const normalizedStatus = String(status || '').toLowerCase();
+      const statusClass = statusMap[normalizedStatus] || 'bg-secondary';
+      const label = normalizedStatus
+        ? normalizedStatus.charAt(0).toUpperCase() + normalizedStatus.slice(1)
+        : 'Unknown';
+
+      const statusEl = document.getElementById('modalStatus');
+      if (statusEl) {
+        statusEl.innerHTML = `<span class="badge ${statusClass} px-3 py-2">${escapeHtml(label)}</span>`;
+      }
+    };
+
+    transactionModal.addEventListener('show.bs.modal', function(event) {
+      const trigger = event.relatedTarget;
+      if (!trigger) return;
+
+      let tx = {};
+      try {
+        tx = JSON.parse(trigger.getAttribute('data-transaction') || '{}');
+      } catch (_error) {
+        tx = {};
+      }
+
+      const createdAt = tx.createdAt ? new Date(tx.createdAt).toLocaleString('en-US') : '-';
+      const paidAt = tx.paidAt ? new Date(tx.paidAt).toLocaleString('en-US') : '-';
+      const amount = typeof tx.amount === 'number' ? `${tx.currency || ''} ${tx.amount.toLocaleString()}` : '-';
+      const manualTxId = getNested(tx, 'verificationData.manualTransactionId')
+        || getNested(tx, 'paymentData.userSubmission.transactionId')
+        || getNested(tx, 'paymentData.manualTransactionId')
+        || '';
+      const screenshotUrl = getNested(tx, 'verificationData.screenshotUrl')
+        || getNested(tx, 'paymentData.userSubmission.screenshotUrl')
+        || getNested(tx, 'paymentData.screenshotUrl')
+        || '';
+      const isManualPayment = (tx.gateway || '').toLowerCase() === 'manual';
+      const hasManualProof = isManualPayment && (hasData(manualTxId) || hasData(screenshotUrl));
+
+      setText('modalTransactionId', tx.transactionId || '-');
+      setText('modalProjectId', tx.projectId || '-');
+      setText('modalGateway', tx.gateway || '-');
+      renderStatusBadge(tx.status || '-');
+      setText('modalAmount', amount);
+      setText('modalCustomerName', tx.customerName || '-');
+      setText('modalCustomerEmail', tx.customerEmail || '-');
+      setText('modalCustomerPhone', tx.customerPhone || '-');
+      setText('modalCreatedAt', createdAt);
+      setText('modalPaidAt', paidAt);
+      setText('modalManualTransactionId', manualTxId || '-');
+
+      const hasVerificationData = renderDataCard('modalVerificationData', tx.verificationData);
+      const importantPaymentData = getImportantPaymentData(tx);
+      const hasPaymentData = renderDataCard('modalPaymentData', importantPaymentData);
+
+      const manualProofSection = document.getElementById('modalManualProofSection');
+      const verificationSection = document.getElementById('modalVerificationSection');
+      const paymentSection = document.getElementById('modalPaymentSection');
+
+      if (manualProofSection) {
+        manualProofSection.classList.toggle('d-none', !hasManualProof);
+      }
+      if (verificationSection) {
+        verificationSection.classList.toggle('d-none', !hasVerificationData);
+      }
+      if (paymentSection) {
+        paymentSection.classList.toggle('d-none', !hasPaymentData);
+      }
+
+      const screenshotEmpty = document.getElementById('modalManualScreenshotEmpty');
+      const screenshotPreviewWrap = document.getElementById('modalManualScreenshotPreviewWrap');
+      const screenshotPreview = document.getElementById('modalManualScreenshotPreview');
+      if (screenshotEmpty && screenshotPreviewWrap && screenshotPreview) {
+        if (hasManualProof && screenshotUrl) {
+          screenshotEmpty.classList.add('d-none');
+          screenshotPreview.src = screenshotUrl;
+          screenshotPreviewWrap.classList.remove('d-none');
+        } else {
+          screenshotEmpty.classList.remove('d-none');
+          screenshotPreview.src = '';
+          screenshotPreviewWrap.classList.add('d-none');
+        }
+      }
+    });
+  }
 </script>
 
 <%- include('../layouts/footer') %>

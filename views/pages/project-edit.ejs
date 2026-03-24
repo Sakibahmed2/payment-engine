@@ -572,7 +572,16 @@
             )
           : (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled); %>
         <% const showManual = hasFormData
-          ? (formData.manualEnabled || formData.manualDisplayName)
+          ? (
+              formData.manualEnabled ||
+              formData.manualDisplayName ||
+              formData.manualQrImageUrl ||
+              formData.manualWalletNumber ||
+              formData.manualBankName ||
+              formData.manualBankAccountNo ||
+              formData.manualRoutingNo ||
+              formData.manualInstructions
+            )
           : (project.gateways && project.gateways.manual && project.gateways.manual.enabled); %>
         <% const showSsl = hasFormData
           ? (
@@ -813,12 +822,61 @@
                     </div>
                   </div>
                   <div class="gateway-body" id="body-manual">
-                    <div class="form-group">
-                      <label class="form-label" for="manualDisplayName">Display Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                      <input type="text" class="form-control" id="manualDisplayName" name="manualDisplayName"
-                        value="<%= hasFormData ? (formData.manualDisplayName || 'Manual') : ((project.gateways && project.gateways.manual && project.gateways.manual.displayName) ? project.gateways.manual.displayName : 'Manual') %>"
-                        placeholder="Manual / Cash on Delivery / Bank Transfer">
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="manualQrImageUrl">QR Code Image URL <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="url" class="form-control form-mono" id="manualQrImageUrl" name="manualQrImageUrl"
+                          value="<%= hasFormData ? (formData.manualQrImageUrl || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.qrImageUrl) ? project.gateways.manual.qrImageUrl : '') %>"
+                          placeholder="https://example.com/qr.png">
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                          <input type="file" class="form-control form-control-sm" id="manualQrImageFile" accept="image/*">
+                          <button type="button" class="btn btn-sm btn-outline-primary" id="manualQrImageUploadBtn">Upload</button>
+                        </div>
+                        <small class="form-hint">Upload an image and this URL field will be filled automatically.</small>
+                        <% const _manualQrPreview = hasFormData ? (formData.manualQrImageUrl || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.qrImageUrl) ? project.gateways.manual.qrImageUrl : ''); %>
+                        <img id="manualQrPreview" src="<%= _manualQrPreview %>" alt="QR preview" style="max-width:96px; max-height:96px; border:1px solid var(--border); border-radius:8px; margin-top:8px; <%= _manualQrPreview ? '' : 'display:none;' %>">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="manualWalletNumber">bKash Number / Wallet Number <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualWalletNumber" name="manualWalletNumber"
+                          value="<%= hasFormData ? (formData.manualWalletNumber || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.walletNumber) ? project.gateways.manual.walletNumber : '') %>"
+                          placeholder="01XXXXXXXXX">
+                      </div>
                     </div>
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="manualBankName">Bank Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualBankName" name="manualBankName"
+                          value="<%= hasFormData ? (formData.manualBankName || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.bankName) ? project.gateways.manual.bankName : '') %>"
+                          placeholder="Brac Bank Ltd">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="manualBankAccountNo">Bank Account No <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualBankAccountNo" name="manualBankAccountNo"
+                          value="<%= hasFormData ? (formData.manualBankAccountNo || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.bankAccountNo) ? project.gateways.manual.bankAccountNo : '') %>"
+                          placeholder="01X-XXX-XXXXX">
+                      </div>
+                    </div>
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="manualRoutingNo">Routing No <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualRoutingNo" name="manualRoutingNo"
+                          value="<%= hasFormData ? (formData.manualRoutingNo || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.routingNo) ? project.gateways.manual.routingNo : '') %>"
+                          placeholder="01X">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="manualDisplayName">Display Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control" id="manualDisplayName" name="manualDisplayName"
+                          value="<%= hasFormData ? (formData.manualDisplayName || 'Manual') : ((project.gateways && project.gateways.manual && project.gateways.manual.displayName) ? project.gateways.manual.displayName : 'Manual') %>"
+                          placeholder="Manual / Cash on Delivery / Bank Transfer">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="manualInstructions">Steps / Instructions <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                      <textarea class="form-control" id="manualInstructions" name="manualInstructions" style="height:96px; padding-top:8px;" placeholder="1. Open the mobile app&#10;2. Scan QR&#10;3. Complete payment"><%= hasFormData ? (formData.manualInstructions || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.instructions) ? project.gateways.manual.instructions : '') %></textarea>
+                      <p class="form-hint">These instructions are shown to checkout users when they select manual payment.</p>
+                    </div>
+                    <p class="form-hint">Customers will see these manual details in checkout before submitting transaction proof.</p>
                   </div>
                 </div>
 
@@ -945,9 +1003,10 @@
     manual: {
       title: 'Manual',
       steps: [
-        'Enable manual gateway for operator-approved transactions.',
-        'Set a clear display name for checkout users.',
-        'Keep this disabled if you only accept online auto-verified methods.'
+        'Enable manual gateway when you want admin-verified payments.',
+        'Provide wallet number, bank details, and optional QR image URL.',
+        'Add clear payment instructions that users can follow during checkout.',
+        'Users will submit transaction ID and optional screenshot; status remains pending until approved.'
       ]
     }
   };
@@ -1059,6 +1118,49 @@
       addGateway(btn.getAttribute('data-gateway'));
     });
   });
+
+  var qrFileInput = document.getElementById('manualQrImageFile');
+  var qrUploadBtn = document.getElementById('manualQrImageUploadBtn');
+  var qrUrlInput = document.getElementById('manualQrImageUrl');
+  var qrPreview = document.getElementById('manualQrPreview');
+
+  if (qrUploadBtn && qrFileInput && qrUrlInput) {
+    qrUploadBtn.addEventListener('click', function() {
+      var file = qrFileInput.files && qrFileInput.files[0];
+      if (!file) {
+        alert('Please choose a QR image first.');
+        return;
+      }
+
+      var fd = new FormData();
+      fd.append('file', file);
+      qrUploadBtn.disabled = true;
+      qrUploadBtn.textContent = 'Uploading...';
+
+      fetch('/media/manual-qr/upload', {
+        method: 'POST',
+        body: fd
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data || !data.success || !data.data || !data.data.url) {
+            throw new Error((data && data.message) || 'Upload failed');
+          }
+          qrUrlInput.value = data.data.url;
+          if (qrPreview) {
+            qrPreview.src = data.data.url;
+            qrPreview.style.display = 'block';
+          }
+        })
+        .catch(function(err) {
+          alert(err.message || 'Failed to upload QR image');
+        })
+        .finally(function() {
+          qrUploadBtn.disabled = false;
+          qrUploadBtn.textContent = 'Upload';
+        });
+    });
+  }
 
   // On edit page, secret fields should be optional (leave blank to keep existing)
   toggleRequired('sslcommerzEnabled', ['sslStoreId', 'sslPaymentApi', 'sslValidationApi']);

@@ -36,6 +36,18 @@ export const createProjectZodSchema = z
             webhookSecret: z.string().trim().min(1).optional(),
           })
           .optional(),
+        manual: z
+          .object({
+            enabled: z.boolean().optional(),
+            displayName: z.string().trim().min(1).optional(),
+            qrImageUrl: z.string().trim().url().optional(),
+            walletNumber: z.string().trim().min(1).optional(),
+            bankName: z.string().trim().min(1).optional(),
+            bankAccountNo: z.string().trim().min(1).optional(),
+            routingNo: z.string().trim().min(1).optional(),
+            instructions: z.string().trim().min(1).optional(),
+          })
+          .optional(),
       })
       .optional(),
 
@@ -75,8 +87,9 @@ export const createProjectZodSchema = z
       data.gateways?.sslcommerz?.enabled === true || sslFromLegacy;
     const bkashEnabled = data.gateways?.bkash?.enabled === true;
     const stripeEnabled = data.gateways?.stripe?.enabled === true;
+    const manualEnabled = data.gateways?.manual?.enabled === true;
 
-    if (!sslEnabled && !bkashEnabled && !stripeEnabled) {
+    if (!sslEnabled && !bkashEnabled && !stripeEnabled && !manualEnabled) {
       ctx.addIssue({
         code: "custom",
         message: "At least one payment gateway must be enabled",

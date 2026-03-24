@@ -33,6 +33,12 @@ export interface IGatewayStripe {
 export interface IGatewayManual {
   enabled: boolean;
   displayName?: string;
+  qrImageUrl?: string;
+  walletNumber?: string;
+  bankName?: string;
+  bankAccountNo?: string;
+  routingNo?: string;
+  instructions?: string;
 }
 
 export interface IProject {

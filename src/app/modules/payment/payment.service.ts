@@ -153,9 +153,11 @@ const initializeGatewayForTransaction = async (
   };
 
   if (gatewayName === "manual") {
-    baseUpdate.status = "success";
-    baseUpdate.verificationData = { mode: "manual", confirmed: true };
-    baseUpdate.paidAt = new Date();
+    baseUpdate.verificationData = {
+      mode: "manual",
+      status: "awaiting_admin_approval",
+      submittedAt: new Date(),
+    };
   }
 
   await Transaction.updateOne({ transactionId, status: "pending" }, baseUpdate);

@@ -47,6 +47,12 @@ const projectSchema = new Schema<IProject>(
       manual: {
         enabled: { type: Boolean, default: false },
         displayName: { type: String, default: "Manual" },
+        qrImageUrl: { type: String },
+        walletNumber: { type: String },
+        bankName: { type: String },
+        bankAccountNo: { type: String },
+        routingNo: { type: String },
+        instructions: { type: String },
       },
     },
 

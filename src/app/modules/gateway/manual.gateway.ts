@@ -13,7 +13,7 @@ export const createManualGateway = (): IPaymentGateway => {
   ) => {
     const params = new URLSearchParams({
       transactionId: payload.transactionId,
-      status: "success",
+      status: "pending",
       gateway: "manual",
       amount: String(payload.amount),
       currency: payload.currency,
@@ -24,7 +24,7 @@ export const createManualGateway = (): IPaymentGateway => {
       gatewayUrl: `${payload.successUrl}?${params.toString()}`,
       data: {
         mode: "manual",
-        status: "success",
+        status: "pending",
       },
     };
   };
@@ -32,7 +32,7 @@ export const createManualGateway = (): IPaymentGateway => {
   const verifyPayment: IPaymentGateway["verifyPayment"] = async () => {
     return {
       success: true,
-      data: { status: "manual_verified" },
+      data: { status: "manual_pending" },
     };
   };
 
