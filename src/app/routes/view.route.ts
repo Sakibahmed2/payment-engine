@@ -13,10 +13,15 @@ import { PaymentService } from "../modules/payment/payment.service";
 import { decryptProjectSecret } from "../utils/secretVault";
 import { Admin } from "../modules/admin/admin.model";
 import { GatewayName } from "../modules/transaction/transaction.interface";
+import {
+  GATEWAY_NAMES,
+  getEnabledGatewayNames,
+  getGatewayOptions,
+} from "../modules/gateway/gateway.catalog";
 
 const router = Router();
 
-const SUPPORTED_GATEWAYS: GatewayName[] = ["sslcommerz", "bkash", "stripe"];
+const SUPPORTED_GATEWAYS: GatewayName[] = GATEWAY_NAMES;
 
 const getHeaderValue = (header: string | string[] | undefined): string => {
   if (!header) return "";
@@ -43,10 +48,7 @@ const getValidGatewayNames = (
   const valid: GatewayName[] = [];
   const invalidReasons: string[] = [];
 
-  const enabled: GatewayName[] = [];
-  if (project?.gateways?.sslcommerz?.enabled) enabled.push("sslcommerz");
-  if (project?.gateways?.bkash?.enabled) enabled.push("bkash");
-  if (project?.gateways?.stripe?.enabled) enabled.push("stripe");
+  const enabled = getEnabledGatewayNames(project as any);
 
   enabled.forEach((gateway) => {
     try {
@@ -129,16 +131,13 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
       });
     }
 
-    const enabled: string[] = [];
-    if (project.gateways?.sslcommerz?.enabled) enabled.push("sslcommerz");
-    if (project.gateways?.bkash?.enabled) enabled.push("bkash");
-    if (project.gateways?.stripe?.enabled) enabled.push("stripe");
+    const { valid } = getValidGatewayNames(project);
 
     res.render("pages/checkout", {
       title: "Checkout",
       transaction: tx,
       project,
-      gateways: enabled,
+      gatewayOptions: getGatewayOptions(valid),
       isPending: tx.status === "pending",
     });
   } catch (e: any) {
@@ -362,6 +361,7 @@ router.post(
       const ssl = gw.sslcommerz || {};
       const bk = gw.bkash || {};
       const st = gw.stripe || {};
+      const mn = gw.manual || {};
 
       const parseEnabled = (v: any) => v === "on" || v === true || v === "true";
 
@@ -386,6 +386,14 @@ router.post(
           enabled: parseEnabled(st.enabled) || parseEnabled(body.stripeEnabled),
           secretKey: st.secretKey ?? body.stripeSecretKey,
           webhookSecret: st.webhookSecret ?? body.stripeWebhookSecret,
+          configVersion:
+            (st.configVersion ?? body.stripeConfigVersion ?? "v1") === "v2"
+              ? "v2"
+              : "v1",
+        },
+        manual: {
+          enabled: parseEnabled(mn.enabled) || parseEnabled(body.manualEnabled),
+          displayName: mn.displayName ?? body.manualDisplayName ?? "Manual",
         },
       };
 
@@ -518,6 +526,9 @@ router.post(
         stripeEnabled,
         stripeSecretKey,
         stripeWebhookSecret,
+        stripeConfigVersion,
+        manualEnabled,
+        manualDisplayName,
         successUrl,
         failUrl,
         cancelUrl,
@@ -566,6 +577,14 @@ router.post(
           webhookSecret: isNonEmpty(stripeWebhookSecret)
             ? stripeWebhookSecret
             : (existing as any).gateways?.stripe?.webhookSecret,
+          configVersion: stripeConfigVersion === "v2" ? "v2" : "v1",
+        },
+        manual: {
+          ...(existing as any).gateways?.manual,
+          enabled: parseEnabled(manualEnabled),
+          displayName: isNonEmpty(manualDisplayName)
+            ? manualDisplayName
+            : ((existing as any).gateways?.manual?.displayName ?? "Manual"),
         },
       };
 
@@ -817,6 +836,10 @@ router.post(
       } else if (gatewayType === "stripe") {
         const secretKey = (req.body.stripeSecretKey || "").trim();
         const webhookSecret = (req.body.stripeWebhookSecret || "").trim();
+        const configVersion =
+          String(req.body.stripeConfigVersion || "v1").trim() === "v2"
+            ? "v2"
+            : "v1";
 
         if (!secretKey) {
           throw new Error("Stripe Secret Key is required");
@@ -826,6 +849,14 @@ router.post(
           enabled: true,
           secretKey,
           webhookSecret: webhookSecret || undefined,
+          configVersion,
+        } as any;
+      } else if (gatewayType === "manual") {
+        const displayName = (req.body.manualDisplayName || "Manual").trim();
+
+        project.gateways.manual = {
+          enabled: true,
+          displayName: displayName || "Manual",
         } as any;
       } else {
         throw new Error("Invalid gateway type");
@@ -898,7 +929,7 @@ router.get(
         error: null,
         formData: {
           projectId: "",
-          amount: "50",
+          amount: "100",
           customerName: "Test User",
           customerEmail: "test@example.com",
           customerPhone: "01700000000",
@@ -998,7 +1029,7 @@ router.post(
         error: e?.message || "Failed to create test payment",
         formData: {
           projectId: String((req.body as any)?.projectId || ""),
-          amount: String((req.body as any)?.amount || "50"),
+          amount: String((req.body as any)?.amount || "100"),
           customerName: String((req.body as any)?.customerName || "Test User"),
           customerEmail: String(
             (req.body as any)?.customerEmail || "test@example.com",

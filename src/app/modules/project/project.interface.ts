@@ -27,6 +27,12 @@ export interface IGatewayStripe {
 
   secretKey: string;
   webhookSecret: string;
+  configVersion?: "v1" | "v2";
+}
+
+export interface IGatewayManual {
+  enabled: boolean;
+  displayName?: string;
 }
 
 export interface IProject {
@@ -44,6 +50,7 @@ export interface IProject {
     sslcommerz: IGatewaySSLCommerz;
     bkash: IGatewayBkash;
     stripe: IGatewayStripe;
+    manual?: IGatewayManual;
   };
 
   // Frontend redirect URLs

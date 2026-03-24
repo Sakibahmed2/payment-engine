@@ -571,6 +571,9 @@
               formData.stripeWebhookSecret
             )
           : (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled); %>
+        <% const showManual = hasFormData
+          ? (formData.manualEnabled || formData.manualDisplayName)
+          : (project.gateways && project.gateways.manual && project.gateways.manual.enabled); %>
         <% const showSsl = hasFormData
           ? (
               formData.sslcommerzEnabled ||
@@ -780,6 +783,42 @@
                         <p class="form-hint">Verifies incoming webhook signatures.</p>
                       </div>
                     </div>
+                    <div class="form-group" style="margin-top:12px;">
+                      <label class="form-label" for="stripeConfigVersion">Stripe Config Version</label>
+                      <select class="form-select" id="stripeConfigVersion" name="stripeConfigVersion">
+                        <option value="v1" <%= (hasFormData ? formData.stripeConfigVersion : (project.gateways && project.gateways.stripe && project.gateways.stripe.configVersion)) !== 'v2' ? 'selected' : '' %>>v1 (legacy)</option>
+                        <option value="v2" <%= (hasFormData ? formData.stripeConfigVersion : (project.gateways && project.gateways.stripe && project.gateways.stripe.configVersion)) === 'v2' ? 'selected' : '' %>>v2 (optimized)</option>
+                      </select>
+                      <p class="form-hint">Switching this version updates Stripe behavior without large code changes.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Manual -->
+                <div id="gateway-manual" class="gateway-wrap manual <%= showManual ? '' : 'd-none' %>">
+                  <div class="gateway-header" onclick="toggleGatewayBody('manual')">
+                    <div class="gateway-header-left">
+                      <div class="gateway-badge" style="background:#ecfdf5; color:#047857;"><i class="bi bi-person-check"></i></div>
+                      <span class="gateway-name">Manual</span>
+                      <span id="manual-status" class="gateway-status off">Disabled</span>
+                    </div>
+                    <div class="gateway-toggle-row">
+                      <span class="toggle-label">Enable</span>
+                      <label class="toggle-switch" onclick="event.stopPropagation()">
+                        <input type="checkbox" id="manualEnabled" name="manualEnabled"
+                          <%= hasFormData ? (formData.manualEnabled ? 'checked' : '') : ((project.gateways && project.gateways.manual && project.gateways.manual.enabled) ? 'checked' : '') %>
+                          onchange="updateStatus('manual', this.checked)">
+                        <span class="toggle-thumb"></span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="gateway-body" id="body-manual">
+                    <div class="form-group">
+                      <label class="form-label" for="manualDisplayName">Display Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                      <input type="text" class="form-control" id="manualDisplayName" name="manualDisplayName"
+                        value="<%= hasFormData ? (formData.manualDisplayName || 'Manual') : ((project.gateways && project.gateways.manual && project.gateways.manual.displayName) ? project.gateways.manual.displayName : 'Manual') %>"
+                        placeholder="Manual / Cash on Delivery / Bank Transfer">
+                    </div>
                   </div>
                 </div>
 
@@ -798,6 +837,9 @@
                     </button>
                     <button type="button" class="gw-pick-btn stripe" data-gateway="stripe">
                       <i class="bi bi-credit-card"></i> Stripe
+                    </button>
+                    <button type="button" class="gw-pick-btn" style="border-color:#86efac; color:#166534;" data-gateway="manual">
+                      <i class="bi bi-person-check"></i> Manual
                     </button>
                   </div>
                 </div>
@@ -899,6 +941,14 @@
         'Copy the webhook signing secret (whsec_...) for verification.',
         'Paste the values here, then trigger a test event to confirm webhook validation.'
       ]
+    },
+    manual: {
+      title: 'Manual',
+      steps: [
+        'Enable manual gateway for operator-approved transactions.',
+        'Set a clear display name for checkout users.',
+        'Keep this disabled if you only accept online auto-verified methods.'
+      ]
     }
   };
 
@@ -951,7 +1001,7 @@
   }
 
   function updateGatewayPicker() {
-    var names = ['sslcommerz', 'bkash', 'stripe'];
+    var names = ['sslcommerz', 'bkash', 'stripe', 'manual'];
     var allVisible = names.every(function(n) {
       return isVisible(document.getElementById('gateway-' + n));
     });
@@ -1015,8 +1065,9 @@
   toggleRequired('bkashEnabled', ['bkashAppKey']);
   toggleRequired('stripeEnabled', []); // stripe secret can be left blank on edit
 
-  ['ssl', 'bkash', 'stripe'].forEach(function(name) {
+  ['ssl', 'bkash', 'stripe', 'manual'].forEach(function(name) {
     var id = name === 'ssl' ? 'sslcommerzEnabled' : (name === 'bkash' ? 'bkashEnabled' : 'stripeEnabled');
+    if (name === 'manual') id = 'manualEnabled';
     var el = document.getElementById(id);
     if (el) updateStatus(name === 'ssl' ? 'ssl' : name, el.checked);
   });

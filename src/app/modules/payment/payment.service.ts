@@ -7,6 +7,8 @@ import { generateTransactionId } from "../../utils/payment.utils";
 import { GatewayFactory } from "../gateway/gateway.factory";
 import { GatewayName } from "../transaction/transaction.interface";
 import { IPaymentFilters } from "./payment.interface";
+import { buildGatewayInitPayload } from "../gateway/gateway.init-payload";
+import { runGatewayAction } from "../gateway/gateway.executor";
 
 // Remove verbose fields from gateway responses before persisting
 const sanitizeGatewayData = (raw: any) => {
@@ -109,33 +111,25 @@ const initializeGatewayForTransaction = async (
   let init: any;
 
   try {
-    if (gatewayName === "sslcommerz") {
-      init = await gateway.createPayment({
-        amount: tx.amount,
+    const payload = buildGatewayInitPayload(gatewayName, {
+      transaction: {
         transactionId: tx.transactionId,
-        successUrl: `${baseUrl}/api/v1/payment/success`,
-        failUrl: `${baseUrl}/api/v1/payment/fail`,
-        cancelUrl: `${baseUrl}/api/v1/payment/cancel`,
+        amount: tx.amount,
+        currency: tx.currency,
         customerName: tx.customerName,
         customerEmail: tx.customerEmail,
         customerPhone: tx.customerPhone,
-      });
-    } else if (gatewayName === "bkash") {
-      init = await gateway.createPayment({
-        amount: tx.amount,
-        currency: (tx.currency ?? "BDT").toUpperCase(),
-        transactionId: tx.transactionId,
-      });
-    } else if (gatewayName === "stripe") {
-      init = await gateway.createPayment({
-        amount: tx.amount,
-        currency: (tx.currency ?? "BDT").toUpperCase(),
-        transactionId: tx.transactionId,
-        projectId: project.projectId,
-        successUrl: `${project.successUrl}?transactionId=${tx.transactionId}`,
-        cancelUrl: `${project.cancelUrl}?transactionId=${tx.transactionId}`,
-      });
-    }
+      },
+      project: project as any,
+      baseUrl,
+    });
+
+    init = await runGatewayAction({
+      gatewayName,
+      action: "initialize",
+      transactionId,
+      execute: () => gateway.createPayment(payload),
+    });
   } catch (error: any) {
     throw new AppError(400, normalizeGatewayInitError(gatewayName, error));
   }
@@ -145,10 +139,18 @@ const initializeGatewayForTransaction = async (
   }
 
   const sanitizedGateway = sanitizeGatewayData(init.data);
-  await Transaction.updateOne(
-    { transactionId, status: "pending" },
-    { paymentData: sanitizedGateway, gateway: gatewayName },
-  );
+  const baseUpdate: Record<string, any> = {
+    paymentData: sanitizedGateway,
+    gateway: gatewayName,
+  };
+
+  if (gatewayName === "manual") {
+    baseUpdate.status = "success";
+    baseUpdate.verificationData = { mode: "manual", confirmed: true };
+    baseUpdate.paidAt = new Date();
+  }
+
+  await Transaction.updateOne({ transactionId, status: "pending" }, baseUpdate);
 
   return { transactionId, gatewayUrl: init.gatewayUrl };
 };
@@ -190,7 +192,12 @@ const handleSuccess = async (
     throw new AppError(400, "SSLCommerz is not configured for this project");
   }
   const sslGateway = GatewayFactory.getGateway("sslcommerz", project as any);
-  const validation = await sslGateway.verifyPayment({ valId: val_id });
+  const validation = await runGatewayAction({
+    gatewayName: "sslcommerz",
+    action: "verify",
+    transactionId: tran_id,
+    execute: () => sslGateway.verifyPayment({ valId: val_id }),
+  });
 
   if (
     validation.success &&
@@ -284,7 +291,12 @@ const handleBkashCallback = async (query: Record<string, any>) => {
 
   // success path: execute payment
   const bkashGateway = GatewayFactory.getGateway("bkash", project as any);
-  const exec = await bkashGateway.verifyPayment({ paymentID });
+  const exec = await runGatewayAction({
+    gatewayName: "bkash",
+    action: "verify",
+    transactionId: tx.transactionId,
+    execute: () => bkashGateway.verifyPayment({ paymentID }),
+  });
   const sanitized = sanitizeGatewayData(exec.data);
 
   const isSuccess =
@@ -343,10 +355,15 @@ const handleStripeWebhook = async (rawBody: Buffer, signature?: string) => {
   }
 
   const stripeGateway = GatewayFactory.getGateway("stripe", project as any);
-  const verified = await stripeGateway.verifyPayment({
-    rawBody,
-    signature,
-    webhookSecret,
+  const verified = await runGatewayAction({
+    gatewayName: "stripe",
+    action: "webhook-verify",
+    execute: () =>
+      stripeGateway.verifyPayment({
+        rawBody,
+        signature,
+        webhookSecret,
+      }),
   });
 
   const event = verified.event as any;

@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { ITransaction } from "./transaction.interface";
+import { ITransaction, PAYMENT_GATEWAY_NAMES } from "./transaction.interface";
 
 const transactionSchema = new Schema<ITransaction>(
   {
@@ -8,7 +8,7 @@ const transactionSchema = new Schema<ITransaction>(
 
     gateway: {
       type: String,
-      enum: ["sslcommerz", "bkash", "stripe"],
+      enum: PAYMENT_GATEWAY_NAMES,
       index: true,
     },
 

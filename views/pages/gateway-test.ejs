@@ -14,7 +14,7 @@
     <div class="p-4">
       <div class="card shadow-sm">
         <div class="card-body">
-          <% const values = (typeof formData !== 'undefined' && formData) ? formData : { projectId: '', amount: '50', customerName: 'Test User', customerEmail: 'test@example.com', customerPhone: '01700000000' }; %>
+          <% const values = (typeof formData !== 'undefined' && formData) ? formData : { projectId: '', amount: '100', customerName: 'Test User', customerEmail: 'test@example.com', customerPhone: '01700000000' }; %>
           <form action="/gateway-test/create" method="post" id="gatewayTestForm">
             <div class="mb-3">
               <label class="form-label">Project</label>
