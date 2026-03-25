@@ -248,8 +248,8 @@
       margin-bottom: 8px;
     }
     .manual-qr {
-      width: 120px;
-      height: 120px;
+      width: 320px;
+      height: 320px;
       border-radius: 10px;
       border: 1px solid var(--border);
       object-fit: cover;
@@ -536,21 +536,6 @@
             <img src="<%= manualConfig.qrImageUrl %>" alt="Manual payment QR code" class="manual-qr" loading="lazy" />
           <% } %>
           <div class="manual-info-grid">
-            <div class="manual-info-card">
-              <div class="manual-info-title">Payment Information</div>
-              <% if (manualConfig && (manualConfig.walletNumber || manualConfig.bankName || manualConfig.bankAccountNo || manualConfig.routingNo || manualConfig.displayName)) { %>
-                <ul class="manual-info-list">
-                  <li><strong>Method:</strong> <%= manualConfig.displayName || 'Manual Payment' %></li>
-                  <% if (manualConfig.walletNumber) { %><li><strong>Wallet Number:</strong> <%= manualConfig.walletNumber %></li><% } %>
-                  <% if (manualConfig.bankName) { %><li><strong>Bank Name:</strong> <%= manualConfig.bankName %></li><% } %>
-                  <% if (manualConfig.bankAccountNo) { %><li><strong>Bank Account No:</strong> <%= manualConfig.bankAccountNo %></li><% } %>
-                  <% if (manualConfig.routingNo) { %><li><strong>Routing No:</strong> <%= manualConfig.routingNo %></li><% } %>
-                </ul>
-              <% } else { %>
-                <p class="manual-info-text">Manual payment details are not configured yet. Please contact support.</p>
-              <% } %>
-            </div>
-
             <% if (manualConfig && manualConfig.instructions) { %>
               <div class="manual-info-card">
                 <div class="manual-info-title">Steps / Instructions</div>
@@ -560,12 +545,10 @@
                   <% }) %>
                 </ol>
               </div>
-            <% } %>
-
-            <% if (manualConfig && manualConfig.paymentInfo) { %>
+            <% } else { %>
               <div class="manual-info-card">
-                <div class="manual-info-title">Additional Payment Information</div>
-                <p class="manual-info-text"><%= manualConfig.paymentInfo %></p>
+                <div class="manual-info-title">Steps / Instructions</div>
+                <p class="manual-info-text">No instructions added yet. Please contact support.</p>
               </div>
             <% } %>
           </div>

@@ -659,15 +659,9 @@
         <% const showManual = hasFormData
           ? (
               formData.manualEnabled ||
-              formData.manualDisplayName ||
               formData.manualQrImageUrl ||
               (manualQrUrlsInitial && manualQrUrlsInitial.length > 0) ||
-              formData.manualWalletNumber ||
-              formData.manualBankName ||
-              formData.manualBankAccountNo ||
-              formData.manualRoutingNo ||
-              formData.manualInstructions ||
-              formData.manualPaymentInfo
+              formData.manualInstructions
             )
           : (project.gateways && project.gateways.manual && project.gateways.manual.enabled); %>
         <% const showSsl = hasFormData
@@ -933,49 +927,11 @@
                           </div>
                         </div>
                       </div>
-                      <div class="form-group">
-                        <label class="form-label" for="manualWalletNumber">bKash Number / Wallet Number <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                        <input type="text" class="form-control" id="manualWalletNumber" name="manualWalletNumber"
-                          value="<%= hasFormData ? (formData.manualWalletNumber || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.walletNumber) ? project.gateways.manual.walletNumber : '') %>"
-                          placeholder="01XXXXXXXXX">
-                      </div>
-                    </div>
-                    <div class="form-row" style="margin-bottom:12px;">
-                      <div class="form-group">
-                        <label class="form-label" for="manualBankName">Bank Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                        <input type="text" class="form-control" id="manualBankName" name="manualBankName"
-                          value="<%= hasFormData ? (formData.manualBankName || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.bankName) ? project.gateways.manual.bankName : '') %>"
-                          placeholder="Brac Bank Ltd">
-                      </div>
-                      <div class="form-group">
-                        <label class="form-label" for="manualBankAccountNo">Bank Account No <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                        <input type="text" class="form-control" id="manualBankAccountNo" name="manualBankAccountNo"
-                          value="<%= hasFormData ? (formData.manualBankAccountNo || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.bankAccountNo) ? project.gateways.manual.bankAccountNo : '') %>"
-                          placeholder="01X-XXX-XXXXX">
-                      </div>
-                    </div>
-                    <div class="form-row" style="margin-bottom:12px;">
-                      <div class="form-group">
-                        <label class="form-label" for="manualRoutingNo">Routing No <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                        <input type="text" class="form-control" id="manualRoutingNo" name="manualRoutingNo"
-                          value="<%= hasFormData ? (formData.manualRoutingNo || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.routingNo) ? project.gateways.manual.routingNo : '') %>"
-                          placeholder="01X">
-                      </div>
-                      <div class="form-group">
-                        <label class="form-label" for="manualDisplayName">Display Name <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                        <input type="text" class="form-control" id="manualDisplayName" name="manualDisplayName"
-                          value="<%= hasFormData ? (formData.manualDisplayName || 'Manual') : ((project.gateways && project.gateways.manual && project.gateways.manual.displayName) ? project.gateways.manual.displayName : 'Manual') %>"
-                          placeholder="Manual / Cash on Delivery / Bank Transfer">
-                      </div>
                     </div>
                     <div class="form-group">
                       <label class="form-label" for="manualInstructions">Steps / Instructions <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
                       <textarea class="form-control" id="manualInstructions" name="manualInstructions" style="height:96px; padding-top:8px;" placeholder="1. Open the mobile app&#10;2. Scan QR&#10;3. Complete payment"><%= hasFormData ? (formData.manualInstructions || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.instructions) ? project.gateways.manual.instructions : '') %></textarea>
                       <p class="form-hint">These instructions are shown to checkout users when they select manual payment.</p>
-                    </div>
-                    <div class="form-group" style="margin-top:12px;">
-                      <label class="form-label" for="manualPaymentInfo">Additional Payment Info <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
-                      <textarea class="form-control" id="manualPaymentInfo" name="manualPaymentInfo" style="height:84px; padding-top:8px;" placeholder="Account name, branch notes, reference, support contact, etc."><%= hasFormData ? (formData.manualPaymentInfo || '') : ((project.gateways && project.gateways.manual && project.gateways.manual.paymentInfo) ? project.gateways.manual.paymentInfo : '') %></textarea>
                     </div>
                     <p class="form-hint">Customers will see these manual details in checkout before submitting transaction proof.</p>
                   </div>
