@@ -1,5 +1,76 @@
 <%- include('../layouts/header') %>
 
+<style>
+  .manual-upload-shell {
+    border: 1px dashed #ced4da;
+    border-radius: 10px;
+    padding: 10px;
+    background: #f8f9fa;
+  }
+
+  .manual-upload-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .manual-upload-actions .form-control {
+    min-width: 220px;
+    flex: 1;
+  }
+
+  .upload-input {
+    height: 40px;
+    padding: 4px;
+    border: 1px solid #ced4da;
+    background: #fff;
+    border-radius: 10px;
+    color: #334155;
+  }
+
+  .upload-input::file-selector-button {
+    border: 0;
+    background: #e9ecef;
+    color: #111827;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    margin-right: 10px;
+    cursor: pointer;
+  }
+
+  .manual-qr-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .manual-qr-card {
+    position: relative;
+    width: 90px;
+  }
+
+  .manual-qr-card img {
+    width: 90px;
+    height: 90px;
+    object-fit: cover;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .manual-qr-card button {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    line-height: 1;
+    padding: 2px 6px;
+  }
+</style>
+
 <div class="d-flex">
   <%- include('../layouts/sidebar') %>
 
@@ -176,11 +247,13 @@
                 const manualHasRequired = !!(
                   _manual &&
                   (_manual.displayName ||
+                    (_manual.qrImageUrls && _manual.qrImageUrls.length) ||
                     _manual.walletNumber ||
                     _manual.bankName ||
                     _manual.bankAccountNo ||
                     _manual.routingNo ||
                     _manual.instructions ||
+                    _manual.paymentInfo ||
                     _manual.qrImageUrl)
                 );
                 const manualCanAdd = !_manual || !manualEnabled || !manualHasRequired;
@@ -571,25 +644,22 @@
                         </div>
                         <div class="col-md-6">
                           <div class="mb-2">
-                            <label class="form-label">QR Code URL</label>
+                            <label class="form-label">Primary QR Code URL</label>
                             <input name="manualQrImageUrl" id="manualQrImageUrlModal" class="form-control form-control-sm" placeholder="https://...">
                           </div>
                         </div>
                       </div>
 
-                      <div class="row g-2 mt-1 align-items-end">
-                        <div class="col-md-8">
-                          <div class="mb-2">
-                            <label class="form-label">Upload QR Image</label>
-                            <input type="file" id="manualQrImageFileModal" class="form-control form-control-sm" accept="image/*">
-                          </div>
+                      <div id="manualQrImageUrlsFieldsModal"></div>
+
+                      <div class="manual-upload-shell mt-2">
+                        <div class="manual-upload-actions">
+                          <input type="file" id="manualQrImageFileModal" class="form-control form-control-sm upload-input" accept="image/*" multiple>
+                          <button type="button" id="manualQrUploadBtnModal" class="btn btn-sm btn-primary">Upload Selected</button>
+                          <button type="button" id="manualQrClearBtnModal" class="btn btn-sm btn-outline-secondary">Clear All</button>
                         </div>
-                        <div class="col-md-4">
-                          <button type="button" id="manualQrUploadBtnModal" class="btn btn-sm btn-outline-primary w-100">Upload</button>
-                        </div>
-                      </div>
-                      <div class="mt-2">
-                        <img id="manualQrPreviewModal" src="" alt="QR preview" style="max-width:90px; max-height:90px; border:1px solid #dee2e6; border-radius:8px; display:none;">
+                        <small class="text-muted d-block mt-2">Upload multiple QR images. First image will be used as primary QR.</small>
+                        <div class="manual-qr-gallery" id="manualQrPreviewModal"></div>
                       </div>
 
                       <div class="row g-2 mt-2">
@@ -597,6 +667,15 @@
                           <div class="mb-2">
                             <label class="form-label">Steps / Instructions</label>
                             <textarea name="manualInstructions" class="form-control form-control-sm" rows="3" placeholder="1. Open bKash app&#10;2. Send money and keep txn ID&#10;3. Submit transaction ID in checkout"></textarea>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="row g-2 mt-1">
+                        <div class="col-12">
+                          <div class="mb-2">
+                            <label class="form-label">Additional Payment Info</label>
+                            <textarea name="manualPaymentInfo" class="form-control form-control-sm" rows="2" placeholder="Account title, branch details, support contact, note, etc."></textarea>
                           </div>
                         </div>
                       </div>
@@ -622,46 +701,122 @@
   (function() {
     var fileInput = document.getElementById('manualQrImageFileModal');
     var uploadBtn = document.getElementById('manualQrUploadBtnModal');
+    var clearBtn = document.getElementById('manualQrClearBtnModal');
     var urlInput = document.getElementById('manualQrImageUrlModal');
     var preview = document.getElementById('manualQrPreviewModal');
+    var hiddenFields = document.getElementById('manualQrImageUrlsFieldsModal');
 
-    if (!fileInput || !uploadBtn || !urlInput) return;
+    if (!fileInput || !uploadBtn || !urlInput || !hiddenFields || !preview) return;
+
+    function listUrls() {
+      return Array.from(hiddenFields.querySelectorAll('input[name="manualQrImageUrls[]"]'))
+        .map(function(input) { return (input.value || '').trim(); })
+        .filter(function(url) { return !!url; });
+    }
+
+    function addUrl(url) {
+      var normalized = (url || '').trim();
+      if (!normalized) return;
+      if (listUrls().indexOf(normalized) !== -1) return;
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'manualQrImageUrls[]';
+      input.value = normalized;
+      hiddenFields.appendChild(input);
+    }
+
+    function syncPrimary() {
+      var urls = listUrls();
+      urlInput.value = urls.length ? urls[0] : '';
+    }
+
+    function renderGallery() {
+      preview.innerHTML = '';
+      listUrls().forEach(function(url, idx) {
+        var card = document.createElement('div');
+        card.className = 'manual-qr-card';
+
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'QR preview ' + (idx + 1);
+
+        var removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-sm btn-danger';
+        removeBtn.textContent = 'x';
+        removeBtn.addEventListener('click', function() {
+          Array.from(hiddenFields.querySelectorAll('input[name="manualQrImageUrls[]"]')).forEach(function(input) {
+            if ((input.value || '').trim() === url) input.remove();
+          });
+          syncPrimary();
+          renderGallery();
+        });
+
+        card.appendChild(img);
+        card.appendChild(removeBtn);
+        preview.appendChild(card);
+      });
+    }
+
+    urlInput.addEventListener('change', function() {
+      var manualUrl = (urlInput.value || '').trim();
+      if (!manualUrl) return;
+      addUrl(manualUrl);
+      syncPrimary();
+      renderGallery();
+    });
 
     uploadBtn.addEventListener('click', function() {
-      var file = fileInput.files && fileInput.files[0];
-      if (!file) {
-        alert('Please choose a QR image first.');
+      var files = Array.from(fileInput.files || []);
+      if (!files.length) {
+        alert('Please choose at least one QR image first.');
         return;
       }
-
-      var fd = new FormData();
-      fd.append('file', file);
 
       uploadBtn.disabled = true;
       uploadBtn.textContent = 'Uploading...';
 
-      fetch('/media/manual-qr/upload', {
-        method: 'POST',
-        body: fd
-      })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (!data || !data.success || !data.data || !data.data.url) {
-            throw new Error((data && data.message) || 'Upload failed');
-          }
-          urlInput.value = data.data.url;
-          if (preview) {
-            preview.src = data.data.url;
-            preview.style.display = 'block';
-          }
+      var uploadOne = function(file) {
+        var fd = new FormData();
+        fd.append('file', file);
+        return fetch('/media/manual-qr/upload', {
+          method: 'POST',
+          body: fd
+        })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (!data || !data.success || !data.data || !data.data.url) {
+              throw new Error((data && data.message) || 'Upload failed');
+            }
+            addUrl(data.data.url);
+          });
+      };
+
+      files
+        .reduce(function(chain, file) {
+          return chain.then(function() { return uploadOne(file); });
+        }, Promise.resolve())
+        .then(function() {
+          syncPrimary();
+          renderGallery();
+          fileInput.value = '';
         })
         .catch(function(err) {
           alert(err.message || 'Failed to upload QR image');
         })
         .finally(function() {
           uploadBtn.disabled = false;
-          uploadBtn.textContent = 'Upload';
+          uploadBtn.textContent = 'Upload Selected';
         });
     });
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function() {
+        hiddenFields.innerHTML = '';
+        fileInput.value = '';
+        urlInput.value = '';
+        renderGallery();
+      });
+    }
   })();
 </script>

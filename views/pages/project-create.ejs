@@ -596,6 +596,76 @@
     margin-bottom: .5rem;
     line-height: 1.6;
   }
+
+  .qr-upload-shell {
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    padding: 10px;
+    background: #f8fafc;
+    margin-top: 8px;
+  }
+
+  .qr-upload-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .qr-upload-actions .form-control {
+    min-width: 220px;
+    flex: 1;
+  }
+
+  .upload-input {
+    height: 40px;
+    padding: 4px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 10px;
+    color: #334155;
+  }
+
+  .upload-input::file-selector-button {
+    border: 0;
+    background: #e2e8f0;
+    color: #0f172a;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    margin-right: 10px;
+    cursor: pointer;
+  }
+
+  .qr-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .qr-item {
+    position: relative;
+    width: 96px;
+  }
+
+  .qr-item img {
+    width: 96px;
+    height: 96px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    object-fit: cover;
+    background: #fff;
+  }
+
+  .qr-item button {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    line-height: 1;
+    padding: 2px 6px;
+  }
 </style>
 
 <div class="cp-page">
@@ -625,6 +695,15 @@
 
         <%
           const hasFormData = typeof formData !== 'undefined' && Object.keys(formData || {}).length > 0;
+          const manualForm = hasFormData && formData.gateways && formData.gateways.manual ? formData.gateways.manual : null;
+          const manualQrUrlsRaw = manualForm && manualForm.qrImageUrls
+            ? (Array.isArray(manualForm.qrImageUrls) ? manualForm.qrImageUrls : [manualForm.qrImageUrls])
+            : (hasFormData && formData.manualQrImageUrls
+              ? (Array.isArray(formData.manualQrImageUrls) ? formData.manualQrImageUrls : [formData.manualQrImageUrls])
+              : []);
+          const manualQrUrlsInitial = manualQrUrlsRaw
+            .map(v => (v || '').toString().trim())
+            .filter(v => !!v);
           const showBkash = hasFormData && (formData.bkashEnabled || formData.bkashAppKey || formData.bkashAppSecret || formData.bkashUsername || formData.bkashPassword || formData.bkashCallbackUrl);
           const showStripe = hasFormData && (formData.stripeEnabled || formData.stripeSecretKey || formData.stripeWebhookSecret);
           const showSsl = hasFormData && (formData.sslcommerzEnabled || formData.sslStoreId || formData.sslStorePass || formData.sslPaymentApi || formData.sslValidationApi);
@@ -632,20 +711,24 @@
             formData.manualEnabled ||
             formData.manualDisplayName ||
             formData.manualQrImageUrl ||
+            (manualQrUrlsInitial && manualQrUrlsInitial.length > 0) ||
             formData.manualWalletNumber ||
             formData.manualBankName ||
             formData.manualBankAccountNo ||
             formData.manualRoutingNo ||
             formData.manualInstructions ||
+            formData.manualPaymentInfo ||
             (formData.gateways && formData.gateways.manual && (
               formData.gateways.manual.enabled ||
               formData.gateways.manual.displayName ||
               formData.gateways.manual.qrImageUrl ||
+              (formData.gateways.manual.qrImageUrls && formData.gateways.manual.qrImageUrls.length) ||
               formData.gateways.manual.walletNumber ||
               formData.gateways.manual.bankName ||
               formData.gateways.manual.bankAccountNo ||
               formData.gateways.manual.routingNo ||
-              formData.gateways.manual.instructions
+              formData.gateways.manual.instructions ||
+              formData.gateways.manual.paymentInfo
             ))
           );
         %>
@@ -853,14 +936,6 @@
                         <p class="form-hint">Verifies incoming webhook signatures.</p>
                       </div>
                     </div>
-                    <div class="form-group" style="margin-top:12px;">
-                      <label class="form-label" for="stripeConfigVersion">Stripe Config Version</label>
-                      <select class="form-select" id="stripeConfigVersion" name="gateways[stripe][configVersion]">
-                        <option value="v1" <%= hasFormData && (formData.stripeConfigVersion === 'v1' || formData['gateways[stripe][configVersion]'] === 'v1') ? 'selected' : '' %>>v1 (legacy)</option>
-                        <option value="v2" <%= hasFormData && (formData.stripeConfigVersion === 'v2' || formData['gateways[stripe][configVersion]'] === 'v2') ? 'selected' : '' %>>v2 (optimized)</option>
-                      </select>
-                      <p class="form-hint">Use v2 for new projects. You can switch version later with minimal backend changes.</p>
-                    </div>
                   </div>
                 </div>
 
@@ -885,16 +960,35 @@
                   <div class="gateway-body" id="body-manual">
                     <div class="form-row" style="margin-bottom:12px;">
                       <div class="form-group">
-                        <label class="form-label" for="manualQrImageUrl">QR Code Image URL <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <label class="form-label" for="manualQrImageUrl">Primary QR Code Image URL <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
                         <input type="url" class="form-control form-mono" id="manualQrImageUrl" name="gateways[manual][qrImageUrl]"
-                          value="<%= hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || '') : '' %>"
+                          value="<%= hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || (manualQrUrlsInitial.length ? manualQrUrlsInitial[0] : '') || '') : '' %>"
                           placeholder="https://example.com/qr.png">
-                        <div class="d-flex align-items-center gap-2 mt-2">
-                          <input type="file" class="form-control form-control-sm" id="manualQrImageFile" accept="image/*">
-                          <button type="button" class="btn btn-sm btn-outline-primary" id="manualQrImageUploadBtn">Upload</button>
+                        <div id="manualQrImageUrlsFields">
+                          <% if (manualQrUrlsInitial && manualQrUrlsInitial.length) { %>
+                            <% manualQrUrlsInitial.forEach(function(url) { %>
+                              <input type="hidden" name="gateways[manual][qrImageUrls][]" value="<%= url %>">
+                            <% }) %>
+                          <% } %>
                         </div>
-                        <small class="form-hint">Upload an image and this URL field will be filled automatically.</small>
-                        <img id="manualQrPreview" src="<%= hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || '') : '' %>" alt="QR preview" style="max-width:96px; max-height:96px; border:1px solid var(--border); border-radius:8px; margin-top:8px; <%= (hasFormData ? (formData.manualQrImageUrl || (formData.gateways && formData.gateways.manual && formData.gateways.manual.qrImageUrl) || '') : '') ? '' : 'display:none;' %>">
+                        <div class="qr-upload-shell">
+                          <div class="qr-upload-actions">
+                            <input type="file" class="form-control form-control-sm upload-input" id="manualQrImageFiles" accept="image/*" multiple>
+                            <button type="button" class="btn btn-sm btn-primary" id="manualQrImageUploadBtn">Upload Selected</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="manualQrImageClearBtn">Clear All</button>
+                          </div>
+                          <small class="form-hint">Upload multiple QR images. The first image is used as the primary QR and all uploaded URLs are saved.</small>
+                          <div id="manualQrGallery" class="qr-gallery">
+                            <% if (manualQrUrlsInitial && manualQrUrlsInitial.length) { %>
+                              <% manualQrUrlsInitial.forEach(function(url, index) { %>
+                                <div class="qr-item" data-url="<%= url %>">
+                                  <img src="<%= url %>" alt="QR preview <%= index + 1 %>">
+                                  <button type="button" class="btn btn-sm btn-danger manual-qr-remove">x</button>
+                                </div>
+                              <% }) %>
+                            <% } %>
+                          </div>
+                        </div>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="manualWalletNumber">bKash Number / Wallet Number <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
@@ -935,6 +1029,11 @@
                       <label class="form-label" for="manualInstructions">Steps / Instructions <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
                       <textarea class="form-control" id="manualInstructions" name="gateways[manual][instructions]" style="height:96px; padding-top:8px;" placeholder="1. Open the mobile app&#10;2. Scan QR&#10;3. Complete payment"><%= hasFormData ? (formData.manualInstructions || (formData.gateways && formData.gateways.manual && formData.gateways.manual.instructions) || '') : '' %></textarea>
                       <p class="form-hint">These instructions are shown to checkout users when they select manual payment.</p>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                      <label class="form-label" for="manualPaymentInfo">Additional Payment Info <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                      <textarea class="form-control" id="manualPaymentInfo" name="gateways[manual][paymentInfo]" style="height:84px; padding-top:8px;" placeholder="Account name, branch, reference notes, support contact, etc."><%= hasFormData ? (formData.manualPaymentInfo || (formData.gateways && formData.gateways.manual && formData.gateways.manual.paymentInfo) || '') : '' %></textarea>
+                      <p class="form-hint">Use this for any extra bank/wallet details that do not fit the standard fields.</p>
                     </div>
                     <p class="form-hint">Customers will see these manual details in checkout before submitting transaction proof.</p>
                   </div>
@@ -1183,47 +1282,137 @@
     });
   });
 
-  var qrFileInput = document.getElementById('manualQrImageFile');
+  var qrFileInput = document.getElementById('manualQrImageFiles');
   var qrUploadBtn = document.getElementById('manualQrImageUploadBtn');
+  var qrClearBtn = document.getElementById('manualQrImageClearBtn');
   var qrUrlInput = document.getElementById('manualQrImageUrl');
-  var qrPreview = document.getElementById('manualQrPreview');
+  var qrGallery = document.getElementById('manualQrGallery');
+  var qrHiddenFields = document.getElementById('manualQrImageUrlsFields');
 
-  if (qrUploadBtn && qrFileInput && qrUrlInput) {
+  function getQrUrlsFromDom() {
+    if (!qrHiddenFields) return [];
+    return Array.from(qrHiddenFields.querySelectorAll('input[name="gateways[manual][qrImageUrls][]"]'))
+      .map(function(input) { return (input.value || '').trim(); })
+      .filter(function(url) { return !!url; });
+  }
+
+  function syncPrimaryQrUrl() {
+    if (!qrUrlInput) return;
+    var urls = getQrUrlsFromDom();
+    if (urls.length > 0) {
+      qrUrlInput.value = urls[0];
+    }
+  }
+
+  function renderQrGallery() {
+    if (!qrGallery) return;
+    var urls = getQrUrlsFromDom();
+    qrGallery.innerHTML = '';
+    urls.forEach(function(url, index) {
+      var item = document.createElement('div');
+      item.className = 'qr-item';
+      item.setAttribute('data-url', url);
+
+      var img = document.createElement('img');
+      img.src = url;
+      img.alt = 'QR preview ' + (index + 1);
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn btn-sm btn-danger manual-qr-remove';
+      removeBtn.textContent = 'x';
+      removeBtn.addEventListener('click', function() {
+        if (!qrHiddenFields) return;
+        Array.from(qrHiddenFields.querySelectorAll('input[name="gateways[manual][qrImageUrls][]"]')).forEach(function(input) {
+          if ((input.value || '').trim() === url) input.remove();
+        });
+        syncPrimaryQrUrl();
+        renderQrGallery();
+      });
+
+      item.appendChild(img);
+      item.appendChild(removeBtn);
+      qrGallery.appendChild(item);
+    });
+  }
+
+  function addQrUrl(url) {
+    var normalized = (url || '').trim();
+    if (!normalized || !qrHiddenFields) return;
+    var existing = getQrUrlsFromDom();
+    if (existing.indexOf(normalized) !== -1) return;
+    var input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'gateways[manual][qrImageUrls][]';
+    input.value = normalized;
+    qrHiddenFields.appendChild(input);
+  }
+
+  if (qrUploadBtn && qrFileInput && qrUrlInput && qrHiddenFields) {
+    renderQrGallery();
+    syncPrimaryQrUrl();
+
+    qrUrlInput.addEventListener('change', function() {
+      var manualUrl = (qrUrlInput.value || '').trim();
+      if (manualUrl) {
+        addQrUrl(manualUrl);
+      }
+      syncPrimaryQrUrl();
+      renderQrGallery();
+    });
+
     qrUploadBtn.addEventListener('click', function() {
-      var file = qrFileInput.files && qrFileInput.files[0];
-      if (!file) {
-        alert('Please choose a QR image first.');
+      var files = Array.from((qrFileInput.files || []));
+      if (!files.length) {
+        alert('Please choose at least one QR image first.');
         return;
       }
 
-      var fd = new FormData();
-      fd.append('file', file);
       qrUploadBtn.disabled = true;
       qrUploadBtn.textContent = 'Uploading...';
 
-      fetch('/media/manual-qr/upload', {
-        method: 'POST',
-        body: fd
-      })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (!data || !data.success || !data.data || !data.data.url) {
-            throw new Error((data && data.message) || 'Upload failed');
-          }
-          qrUrlInput.value = data.data.url;
-          if (qrPreview) {
-            qrPreview.src = data.data.url;
-            qrPreview.style.display = 'block';
-          }
+      var uploadOne = function(file) {
+        var fd = new FormData();
+        fd.append('file', file);
+        return fetch('/media/manual-qr/upload', {
+          method: 'POST',
+          body: fd
+        })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (!data || !data.success || !data.data || !data.data.url) {
+              throw new Error((data && data.message) || 'Upload failed');
+            }
+            addQrUrl(data.data.url);
+          });
+      };
+
+      files
+        .reduce(function(promise, file) {
+          return promise.then(function() { return uploadOne(file); });
+        }, Promise.resolve())
+        .then(function() {
+          syncPrimaryQrUrl();
+          renderQrGallery();
+          qrFileInput.value = '';
         })
         .catch(function(err) {
           alert(err.message || 'Failed to upload QR image');
         })
         .finally(function() {
           qrUploadBtn.disabled = false;
-          qrUploadBtn.textContent = 'Upload';
+          qrUploadBtn.textContent = 'Upload Selected';
         });
     });
+
+    if (qrClearBtn) {
+      qrClearBtn.addEventListener('click', function() {
+        qrHiddenFields.innerHTML = '';
+        qrUrlInput.value = '';
+        qrFileInput.value = '';
+        renderQrGallery();
+      });
+    }
   }
 
   // Required field logic

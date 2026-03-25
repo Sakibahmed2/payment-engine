@@ -256,18 +256,48 @@
       margin-bottom: 12px;
       background: #fff;
     }
-    .manual-textarea {
-      width: 100%;
-      min-height: 120px;
-      resize: vertical;
-      border: 1px solid var(--border);
+    .manual-qr-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .manual-info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .manual-info-card {
+      border: 1px solid #dbe4f0;
       border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.8125rem;
-      line-height: 1.5;
-      color: var(--text);
       background: #fff;
-      margin-bottom: 10px;
+      padding: 10px 12px;
+    }
+    .manual-info-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #64748b;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .manual-info-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 0.8125rem;
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .manual-info-list li {
+      margin-bottom: 4px;
+    }
+    .manual-info-text {
+      margin: 0;
+      white-space: pre-line;
+      font-size: 0.8125rem;
+      color: var(--text);
+      line-height: 1.6;
     }
     .manual-field {
       margin-bottom: 10px;
@@ -292,6 +322,46 @@
       outline: none;
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+    .manual-upload-shell {
+      border: 1px dashed #dbe1ea;
+      border-radius: 10px;
+      background: #fff;
+      padding: 10px;
+    }
+    .upload-input {
+      height: 40px;
+      padding: 4px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 10px;
+      color: #334155;
+    }
+    .upload-input::file-selector-button {
+      border: 0;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      margin-right: 10px;
+      cursor: pointer;
+    }
+    .manual-upload-name {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .manual-upload-preview {
+      width: 94px;
+      height: 94px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      object-fit: cover;
+      margin-top: 8px;
+      display: none;
+      background: #fff;
     }
     .manual-hint {
       font-size: 0.75rem;
@@ -456,13 +526,49 @@
         </div>
         <div class="manual-box" id="manual-box">
           <p class="manual-title">Manual Payment Details</p>
-          <% if (manualConfig && manualConfig.qrImageUrl) { %>
+          <% if (manualConfig && manualConfig.qrImageUrls && manualConfig.qrImageUrls.length) { %>
+            <div class="manual-qr-grid">
+              <% manualConfig.qrImageUrls.forEach(function(url, idx) { %>
+                <img src="<%= url %>" alt="Manual payment QR code <%= idx + 1 %>" class="manual-qr" loading="lazy" />
+              <% }) %>
+            </div>
+          <% } else if (manualConfig && manualConfig.qrImageUrl) { %>
             <img src="<%= manualConfig.qrImageUrl %>" alt="Manual payment QR code" class="manual-qr" loading="lazy" />
           <% } %>
-          <textarea class="manual-textarea" readonly><%= manualConfig && manualConfig.infoText ? manualConfig.infoText : 'Manual payment details are not configured yet. Please contact support.' %></textarea>
-          <% if (manualConfig && manualConfig.instructions) { %>
-            <textarea class="manual-textarea" readonly><%= manualConfig.instructions %></textarea>
-          <% } %>
+          <div class="manual-info-grid">
+            <div class="manual-info-card">
+              <div class="manual-info-title">Payment Information</div>
+              <% if (manualConfig && (manualConfig.walletNumber || manualConfig.bankName || manualConfig.bankAccountNo || manualConfig.routingNo || manualConfig.displayName)) { %>
+                <ul class="manual-info-list">
+                  <li><strong>Method:</strong> <%= manualConfig.displayName || 'Manual Payment' %></li>
+                  <% if (manualConfig.walletNumber) { %><li><strong>Wallet Number:</strong> <%= manualConfig.walletNumber %></li><% } %>
+                  <% if (manualConfig.bankName) { %><li><strong>Bank Name:</strong> <%= manualConfig.bankName %></li><% } %>
+                  <% if (manualConfig.bankAccountNo) { %><li><strong>Bank Account No:</strong> <%= manualConfig.bankAccountNo %></li><% } %>
+                  <% if (manualConfig.routingNo) { %><li><strong>Routing No:</strong> <%= manualConfig.routingNo %></li><% } %>
+                </ul>
+              <% } else { %>
+                <p class="manual-info-text">Manual payment details are not configured yet. Please contact support.</p>
+              <% } %>
+            </div>
+
+            <% if (manualConfig && manualConfig.instructions) { %>
+              <div class="manual-info-card">
+                <div class="manual-info-title">Steps / Instructions</div>
+                <ol class="manual-info-list">
+                  <% manualConfig.instructions.split(/\r?\n/).map(function(line){ return line.trim(); }).filter(function(line){ return !!line; }).forEach(function(step){ %>
+                    <li><%= step %></li>
+                  <% }) %>
+                </ol>
+              </div>
+            <% } %>
+
+            <% if (manualConfig && manualConfig.paymentInfo) { %>
+              <div class="manual-info-card">
+                <div class="manual-info-title">Additional Payment Information</div>
+                <p class="manual-info-text"><%= manualConfig.paymentInfo %></p>
+              </div>
+            <% } %>
+          </div>
 
           <div class="manual-field">
             <label for="manualTransactionId" class="manual-label">Input Transaction ID</label>
@@ -470,7 +576,11 @@
           </div>
           <div class="manual-field">
             <label for="manualScreenshot" class="manual-label">Upload Screenshot <span class="manual-hint">(optional)</span></label>
-            <input type="file" id="manualScreenshot" name="manualScreenshot" class="manual-input" accept="image/*" />
+            <div class="manual-upload-shell">
+              <input type="file" id="manualScreenshot" name="manualScreenshot" class="manual-input upload-input" accept="image/*" />
+              <div id="manualScreenshotName" class="manual-upload-name">No file selected</div>
+              <img id="manualScreenshotPreview" class="manual-upload-preview" alt="Screenshot preview" />
+            </div>
           </div>
           <p class="manual-hint">After submit, your order will stay pending until an admin verifies and approves payment.</p>
         </div>
@@ -502,6 +612,31 @@
       var errorBox = document.getElementById('gateway-error');
       var manualBox = document.getElementById('manual-box');
       var manualTransactionId = document.getElementById('manualTransactionId');
+      var manualScreenshot = document.getElementById('manualScreenshot');
+      var manualScreenshotName = document.getElementById('manualScreenshotName');
+      var manualScreenshotPreview = document.getElementById('manualScreenshotPreview');
+
+      if (manualScreenshot) {
+        manualScreenshot.addEventListener('change', function () {
+          var file = manualScreenshot.files && manualScreenshot.files[0];
+          if (manualScreenshotName) {
+            manualScreenshotName.textContent = file ? file.name : 'No file selected';
+          }
+          if (!manualScreenshotPreview) return;
+          if (!file) {
+            manualScreenshotPreview.style.display = 'none';
+            manualScreenshotPreview.removeAttribute('src');
+            return;
+          }
+          var reader = new FileReader();
+          reader.onload = function (e) {
+            manualScreenshotPreview.src = String(e.target && e.target.result ? e.target.result : '');
+            manualScreenshotPreview.style.display = 'block';
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
       function update() {
         var checked = inputs.find(function (i) { return i.checked; });
         var isManual = checked && checked.value === 'manual';

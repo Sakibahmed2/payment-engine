@@ -1,5 +1,82 @@
 <%- include('../layouts/header') %>
 
+<style>
+  .payments-table-wrap {
+    width: 100%;
+  }
+
+  .payments-table {
+    min-width: 980px;
+  }
+
+  @media (max-width: 991.98px) {
+    .payments-table {
+      min-width: 860px;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .payments-table {
+      min-width: 100%;
+    }
+
+    .payments-table thead {
+      display: none;
+    }
+
+    .payments-table tbody tr {
+      display: block;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      margin: 12px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .payments-table tbody td {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 0;
+      border-bottom: 1px solid #f1f5f9;
+      text-align: right;
+    }
+
+    .payments-table tbody td:last-child {
+      border-bottom: 0;
+    }
+
+    .payments-table tbody td::before {
+      content: attr(data-label);
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      text-align: left;
+      flex: 0 0 42%;
+      max-width: 42%;
+    }
+
+    .payments-table .actions-cell {
+      justify-content: flex-end;
+    }
+
+    .payments-table .actions-cell > div {
+      justify-content: flex-end;
+      width: auto;
+    }
+
+    .payments-table .actions-cell::before {
+      align-self: center;
+    }
+  }
+</style>
+
 <div class="d-flex">
   <%- include('../layouts/sidebar') %>
 
@@ -82,8 +159,8 @@
             No payments found matching your filters.
           </div>
           <% } else { %>
-          <div class="table-responsive">
-            <table class="table table-hover mb-0">
+          <div class="table-responsive payments-table-wrap">
+            <table class="table table-hover mb-0 payments-table">
               <thead class="table-light">
                 <tr>
                   <th>Transaction ID</th>
@@ -116,14 +193,14 @@
                     paymentData: p.paymentData || null,
                     verificationData: p.verificationData || null,
                   }; %>
-                  <td><code class="small"><%= p.transactionId %></code></td>
-                  <td class="small"><%= p.projectId %></td>
-                  <td class="small text-muted"><%= p.gateway ? p.gateway : '—' %></td>
-                  <td><%= p.customerName %></td>
-                  <td class="small"><%= p.customerEmail %></td>
-                  <td class="small"><%= p.customerPhone %></td>
-                  <td class="fw-semibold"><%= p.currency %> <%= p.amount.toLocaleString() %></td>
-                  <td>
+                  <td data-label="Transaction ID"><code class="small"><%= p.transactionId %></code></td>
+                  <td data-label="Project" class="small"><%= p.projectId %></td>
+                  <td data-label="Gateway" class="small text-muted"><%= p.gateway ? p.gateway : '—' %></td>
+                  <td data-label="Customer"><%= p.customerName %></td>
+                  <td data-label="Email" class="small"><%= p.customerEmail %></td>
+                  <td data-label="Phone" class="small"><%= p.customerPhone %></td>
+                  <td data-label="Amount" class="fw-semibold"><%= p.currency %> <%= p.amount.toLocaleString() %></td>
+                  <td data-label="Status">
                     <% if (p.status === 'success') { %>
                       <span class="badge bg-success">Success</span>
                     <% } else if (p.status === 'pending') { %>
@@ -134,8 +211,8 @@
                       <span class="badge bg-secondary">Cancelled</span>
                     <% } %>
                   </td>
-                  <td class="small text-muted"><%= new Date(p.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) %></td>
-                  <td>
+                  <td data-label="Date" class="small text-muted"><%= new Date(p.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) %></td>
+                  <td data-label="Actions" class="actions-cell">
                     <div class="d-flex flex-wrap gap-2">
                       <button
                         type="button"

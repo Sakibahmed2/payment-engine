@@ -100,14 +100,28 @@ const isTruthy = (value: any): boolean => {
   return normalized === "on" || normalized === "true" || normalized === "1";
 };
 
+const toStringArray = (value: any): string[] => {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item ?? "").trim())
+      .filter((item) => item.length > 0);
+  }
+
+  const single = String(value ?? "").trim();
+  return single ? [single] : [];
+};
+
 const getManualPaymentInfo = (manual: any) => {
   const displayName = String(manual?.displayName || "Manual Payment").trim();
+  const qrImageUrls = toStringArray(manual?.qrImageUrls);
   const qrImageUrl = String(manual?.qrImageUrl || "").trim();
+  const primaryQrImageUrl = qrImageUrl || qrImageUrls[0] || "";
   const walletNumber = String(manual?.walletNumber || "").trim();
   const bankName = String(manual?.bankName || "").trim();
   const bankAccountNo = String(manual?.bankAccountNo || "").trim();
   const routingNo = String(manual?.routingNo || "").trim();
   const instructions = String(manual?.instructions || "").trim();
+  const paymentInfo = String(manual?.paymentInfo || "").trim();
 
   const details: string[] = [];
   details.push(displayName || "Manual Payment");
@@ -115,17 +129,25 @@ const getManualPaymentInfo = (manual: any) => {
   if (bankName) details.push(`Bank Name: ${bankName}`);
   if (bankAccountNo) details.push(`Bank Account No: ${bankAccountNo}`);
   if (routingNo) details.push(`Routing No: ${routingNo}`);
+  if (paymentInfo) details.push(`Additional Payment Info: ${paymentInfo}`);
 
   const infoText = details.join("\n");
 
   return {
     displayName,
-    qrImageUrl,
+    qrImageUrl: primaryQrImageUrl,
+    qrImageUrls: primaryQrImageUrl
+      ? [
+          primaryQrImageUrl,
+          ...qrImageUrls.filter((url) => url !== primaryQrImageUrl),
+        ]
+      : qrImageUrls,
     walletNumber,
     bankName,
     bankAccountNo,
     routingNo,
     instructions,
+    paymentInfo,
     infoText,
   };
 };
@@ -561,6 +583,13 @@ router.post(
       const bk = gw.bkash || {};
       const st = gw.stripe || {};
       const mn = gw.manual || {};
+      const manualQrImageUrls = toStringArray(
+        mn.qrImageUrls ?? body.manualQrImageUrls,
+      );
+      const manualPrimaryQrImageUrl =
+        String(mn.qrImageUrl ?? body.manualQrImageUrl ?? "").trim() ||
+        manualQrImageUrls[0] ||
+        "";
 
       const gateways: any = {
         sslcommerz: {
@@ -590,12 +619,21 @@ router.post(
         manual: {
           enabled: isTruthy(mn.enabled) || isTruthy(body.manualEnabled),
           displayName: mn.displayName ?? body.manualDisplayName ?? "Manual",
-          qrImageUrl: mn.qrImageUrl ?? body.manualQrImageUrl,
+          qrImageUrl: manualPrimaryQrImageUrl || undefined,
+          qrImageUrls: manualPrimaryQrImageUrl
+            ? [
+                manualPrimaryQrImageUrl,
+                ...manualQrImageUrls.filter(
+                  (url) => url !== manualPrimaryQrImageUrl,
+                ),
+              ]
+            : manualQrImageUrls,
           walletNumber: mn.walletNumber ?? body.manualWalletNumber,
           bankName: mn.bankName ?? body.manualBankName,
           bankAccountNo: mn.bankAccountNo ?? body.manualBankAccountNo,
           routingNo: mn.routingNo ?? body.manualRoutingNo,
           instructions: mn.instructions ?? body.manualInstructions,
+          paymentInfo: mn.paymentInfo ?? body.manualPaymentInfo,
         },
       };
 
@@ -731,15 +769,22 @@ router.post(
         manualEnabled,
         manualDisplayName,
         manualQrImageUrl,
+        manualQrImageUrls,
         manualWalletNumber,
         manualBankName,
         manualBankAccountNo,
         manualRoutingNo,
         manualInstructions,
+        manualPaymentInfo,
         successUrl,
         failUrl,
         cancelUrl,
       } = req.body;
+
+      const normalizedManualQrImageUrls = toStringArray(manualQrImageUrls);
+      const normalizedManualPrimaryQrImageUrl = isNonEmpty(manualQrImageUrl)
+        ? manualQrImageUrl
+        : (normalizedManualQrImageUrls[0] ?? "");
 
       if (projectName && projectName !== existing.projectName) {
         const dup = await Project.findOne({
@@ -784,7 +829,12 @@ router.post(
           webhookSecret: isNonEmpty(stripeWebhookSecret)
             ? stripeWebhookSecret
             : (existing as any).gateways?.stripe?.webhookSecret,
-          configVersion: stripeConfigVersion === "v2" ? "v2" : "v1",
+          configVersion:
+            stripeConfigVersion === "v2"
+              ? "v2"
+              : stripeConfigVersion === "v1"
+                ? "v1"
+                : ((existing as any).gateways?.stripe?.configVersion ?? "v1"),
         },
         manual: {
           ...(existing as any).gateways?.manual,
@@ -792,9 +842,17 @@ router.post(
           displayName: isNonEmpty(manualDisplayName)
             ? manualDisplayName
             : ((existing as any).gateways?.manual?.displayName ?? "Manual"),
-          qrImageUrl: isNonEmpty(manualQrImageUrl)
-            ? manualQrImageUrl
+          qrImageUrl: isNonEmpty(normalizedManualPrimaryQrImageUrl)
+            ? normalizedManualPrimaryQrImageUrl
             : ((existing as any).gateways?.manual?.qrImageUrl ?? ""),
+          qrImageUrls: normalizedManualQrImageUrls.length
+            ? [
+                normalizedManualPrimaryQrImageUrl,
+                ...normalizedManualQrImageUrls.filter(
+                  (url) => url !== normalizedManualPrimaryQrImageUrl,
+                ),
+              ]
+            : ((existing as any).gateways?.manual?.qrImageUrls ?? []),
           walletNumber: isNonEmpty(manualWalletNumber)
             ? manualWalletNumber
             : ((existing as any).gateways?.manual?.walletNumber ?? ""),
@@ -810,6 +868,9 @@ router.post(
           instructions: isNonEmpty(manualInstructions)
             ? manualInstructions
             : ((existing as any).gateways?.manual?.instructions ?? ""),
+          paymentInfo: isNonEmpty(manualPaymentInfo)
+            ? manualPaymentInfo
+            : ((existing as any).gateways?.manual?.paymentInfo ?? ""),
         },
       };
 
@@ -1079,21 +1140,31 @@ router.post(
       } else if (gatewayType === "manual") {
         const displayName = (req.body.manualDisplayName || "Manual").trim();
         const qrImageUrl = (req.body.manualQrImageUrl || "").trim();
+        const qrImageUrls = toStringArray(req.body.manualQrImageUrls);
+        const primaryQrImageUrl = qrImageUrl || qrImageUrls[0] || "";
         const walletNumber = (req.body.manualWalletNumber || "").trim();
         const bankName = (req.body.manualBankName || "").trim();
         const bankAccountNo = (req.body.manualBankAccountNo || "").trim();
         const routingNo = (req.body.manualRoutingNo || "").trim();
         const instructions = (req.body.manualInstructions || "").trim();
+        const paymentInfo = (req.body.manualPaymentInfo || "").trim();
 
         project.gateways.manual = {
           enabled: true,
           displayName: displayName || "Manual",
-          qrImageUrl: qrImageUrl || undefined,
+          qrImageUrl: primaryQrImageUrl || undefined,
+          qrImageUrls: primaryQrImageUrl
+            ? [
+                primaryQrImageUrl,
+                ...qrImageUrls.filter((url) => url !== primaryQrImageUrl),
+              ]
+            : qrImageUrls,
           walletNumber: walletNumber || undefined,
           bankName: bankName || undefined,
           bankAccountNo: bankAccountNo || undefined,
           routingNo: routingNo || undefined,
           instructions: instructions || undefined,
+          paymentInfo: paymentInfo || undefined,
         } as any;
       } else {
         throw new Error("Invalid gateway type");

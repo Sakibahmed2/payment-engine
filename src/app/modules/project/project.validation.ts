@@ -41,11 +41,13 @@ export const createProjectZodSchema = z
             enabled: z.boolean().optional(),
             displayName: z.string().trim().min(1).optional(),
             qrImageUrl: z.string().trim().url().optional(),
+            qrImageUrls: z.array(z.string().trim().url()).optional(),
             walletNumber: z.string().trim().min(1).optional(),
             bankName: z.string().trim().min(1).optional(),
             bankAccountNo: z.string().trim().min(1).optional(),
             routingNo: z.string().trim().min(1).optional(),
             instructions: z.string().trim().min(1).optional(),
+            paymentInfo: z.string().trim().min(1).optional(),
           })
           .optional(),
       })

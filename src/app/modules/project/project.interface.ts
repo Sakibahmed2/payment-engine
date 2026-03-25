@@ -34,11 +34,13 @@ export interface IGatewayManual {
   enabled: boolean;
   displayName?: string;
   qrImageUrl?: string;
+  qrImageUrls?: string[];
   walletNumber?: string;
   bankName?: string;
   bankAccountNo?: string;
   routingNo?: string;
   instructions?: string;
+  paymentInfo?: string;
 }
 
 export interface IProject {
