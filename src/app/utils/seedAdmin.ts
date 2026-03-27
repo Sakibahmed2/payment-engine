@@ -1,9 +1,9 @@
-import { Admin } from "../modules/admin/admin.model";
+import { Users } from "../modules/user/user.model";
 import bcrypt from "bcryptjs";
 
 export const seedAdmin = async () => {
   try {
-    const existingAdmin = await Admin.findOne({
+    const existingAdmin = await Users.findOne({
       email: process.env.ADMIN_EMAIL,
     });
 
@@ -17,7 +17,7 @@ export const seedAdmin = async () => {
       12,
     );
 
-    await Admin.create({
+    await Users.create({
       name: process.env.ADMIN_NAME,
       email: process.env.ADMIN_EMAIL,
       password: hashPassword,

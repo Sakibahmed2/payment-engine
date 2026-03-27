@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import AppError from "../../ErrorHalper/AppError";
 import { IProject } from "./project.interface";
 import { Project } from "./project.model";
+import { USER_ROLE } from "../user/user.interface";
 
 import {
   generateClientKey,
@@ -77,8 +78,13 @@ const createProject = async (
 const getAllProjects = async (
   query: Record<string, string>,
   adminId: Types.ObjectId,
+  role: USER_ROLE,
 ) => {
-  const filter: Record<string, any> = { createdBy: adminId };
+  const filter: Record<string, any> = {};
+
+  if (role !== USER_ROLE.SUPER_ADMIN) {
+    filter.createdBy = adminId;
+  }
 
   if (query.projectId) {
     filter.projectId = query.projectId;

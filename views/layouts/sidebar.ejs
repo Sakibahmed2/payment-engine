@@ -38,10 +38,10 @@
         <i class="bi bi-check2-circle me-2"></i> Gateway Test
       </a>
     </li>
-    <% if (typeof admin !== 'undefined' && admin && admin.role === 'super_admin') { %>
+    <% if (typeof admin !== 'undefined' && admin && (admin.role === 'super_admin' || admin.role === 'admin')) { %>
     <li>
-      <a href="/admins" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'Admin Management' ? 'active' : '' %>">
-        <i class="bi bi-people me-2"></i> Admins
+      <a href="/admins" class="nav-link text-white <%= typeof title !== 'undefined' && title === 'User Management' ? 'active' : '' %>">
+        <i class="bi bi-people me-2"></i> User Management
       </a>
     </li>
     <% } %>

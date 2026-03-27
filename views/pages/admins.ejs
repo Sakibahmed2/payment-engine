@@ -5,9 +5,9 @@
 
   <div class="main-content flex-grow-1">
     <div class="top-bar d-flex justify-content-between align-items-center px-4 py-3 bg-white border-bottom">
-      <h5 class="mb-0 fw-bold">Admin Management</h5>
+      <h5 class="mb-0 fw-bold">User Management</h5>
       <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createAdminModal">
-        <i class="bi bi-plus-lg me-1"></i> Create Admin
+        <i class="bi bi-plus-lg me-1"></i> Create User
       </button>
     </div>
 
@@ -39,21 +39,30 @@
                 </tr>
               </thead>
               <tbody>
-                <% admins.forEach(function(a) { %>
+                <% users.forEach(function(a) { %>
                 <tr>
                   <td class="fw-semibold"><%= a.name %></td>
                   <td><%= a.email %></td>
                   <td>
                     <% if (a.role === 'super_admin') { %>
                       <span class="badge bg-primary">Super Admin</span>
-                    <% } else { %>
+                    <% } else if (a.role === 'admin') { %>
                       <span class="badge bg-secondary">Admin</span>
+                    <% } else { %>
+                      <span class="badge bg-success">User</span>
                     <% } %>
                   </td>
                   <td class="small text-muted"><%= new Date(a.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) %></td>
                   <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      onclick="openUserViewModal('<%= a._id %>')"
+                    >
+                      <i class="bi bi-eye me-1"></i>View
+                    </button>
                     <% if (a._id.toString() !== admin.userId) { %>
-                    <form method="POST" action="/admins/<%= a._id %>/delete" class="d-inline" onsubmit="return confirm('Delete this admin?')">
+                    <form method="POST" action="/api/v1/auth/users/<%= a._id %>/delete" class="d-inline" onsubmit="return confirm('Delete this user?')">
                       <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                     </form>
                     <% } else { %>
@@ -75,9 +84,9 @@
 <div class="modal fade" id="createAdminModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content">
-      <form method="POST" action="/admins/create">
+      <form method="POST" action="/api/v1/auth/users/create">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Create New Admin</h5>
+          <h5 class="modal-title fw-bold">Create New User</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
@@ -91,23 +100,140 @@
           </div>
           <div class="mb-3">
             <label for="password" class="form-label small fw-semibold">Password *</label>
-            <input type="password" class="form-control" id="password" name="password" required minlength="6">
+            <div class="input-group">
+              <input type="password" class="form-control" id="password" name="password" required minlength="6">
+              <button
+                class="btn btn-outline-secondary"
+                type="button"
+                onclick="toggleSecretVisibility('password', this)"
+                aria-label="Toggle password visibility"
+              >
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
           </div>
           <div class="mb-3">
             <label for="role" class="form-label small fw-semibold">Role</label>
             <select class="form-select" id="role" name="role">
+              <option value="user">User</option>
+              <% if (canAssignPrivilegedRoles) { %>
               <option value="admin">Admin</option>
               <option value="super_admin">Super Admin</option>
+              <% } %>
             </select>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create Admin</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create User</button>
         </div>
       </form>
     </div>
   </div>
 </div>
+
+<div class="modal fade" id="viewUserModal" tabindex="-1" aria-labelledby="viewUserModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="viewUserModalLabel">User Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="userViewLoading" class="text-muted small">Loading...</div>
+        <div id="userViewContent" class="d-none">
+          <div class="mb-2"><span class="small text-muted d-block">Name</span><span id="userViewName" class="fw-semibold"></span></div>
+          <div class="mb-2"><span class="small text-muted d-block">Email</span><span id="userViewEmail"></span></div>
+          <div class="mb-2"><span class="small text-muted d-block">Role</span><span id="userViewRole"></span></div>
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <div class="card border-0 bg-light h-100">
+                <div class="card-body p-2 text-center">
+                  <div class="small text-muted">Projects</div>
+                  <div class="fw-bold" id="userViewProjectCount">0</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="card border-0 bg-light h-100">
+                <div class="card-body p-2 text-center">
+                  <div class="small text-muted">Transactions</div>
+                  <div class="fw-bold" id="userViewTransactionCount">0</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="card border-0 bg-light h-100">
+                <div class="card-body p-2 text-center">
+                  <div class="small text-muted">Total Amount</div>
+                  <div class="fw-bold" id="userViewTotalAmount">0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mb-0"><span class="small text-muted d-block">Created</span><span id="userViewCreatedAt"></span></div>
+        </div>
+        <div id="userViewError" class="alert alert-danger d-none mb-0"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function getUserViewModal() {
+    const modalEl = document.getElementById('viewUserModal');
+    if (!modalEl) return null;
+    if (!window.bootstrap || !window.bootstrap.Modal) return null;
+    return window.bootstrap.Modal.getOrCreateInstance(modalEl);
+  }
+
+  async function openUserViewModal(userId) {
+    const viewUserModal = getUserViewModal();
+    if (!viewUserModal) return;
+
+    const loadingEl = document.getElementById('userViewLoading');
+    const contentEl = document.getElementById('userViewContent');
+    const errorEl = document.getElementById('userViewError');
+
+    loadingEl.classList.remove('d-none');
+    contentEl.classList.add('d-none');
+    errorEl.classList.add('d-none');
+    errorEl.textContent = '';
+    viewUserModal.show();
+
+    try {
+      const response = await fetch(`/api/v1/auth/users/${userId}`, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+      });
+
+      const payload = await response.json();
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || 'Failed to fetch user details');
+      }
+
+      const user = payload.data || {};
+      document.getElementById('userViewName').textContent = user.name || '-';
+      document.getElementById('userViewEmail').textContent = user.email || '-';
+      document.getElementById('userViewRole').textContent = String(user.role || '-').replace('_', ' ');
+      document.getElementById('userViewProjectCount').textContent = String(user.projectCount ?? 0);
+      document.getElementById('userViewTransactionCount').textContent = String(user.transactionCount ?? 0);
+      document.getElementById('userViewTotalAmount').textContent = Number(user.totalTransactionAmount ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+      document.getElementById('userViewCreatedAt').textContent = user.createdAt
+        ? new Date(user.createdAt).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '-';
+
+      loadingEl.classList.add('d-none');
+      contentEl.classList.remove('d-none');
+    } catch (error) {
+      loadingEl.classList.add('d-none');
+      errorEl.textContent = error?.message || 'Failed to load user details';
+      errorEl.classList.remove('d-none');
+    }
+  }
+</script>
 
 <%- include('../layouts/footer') %>

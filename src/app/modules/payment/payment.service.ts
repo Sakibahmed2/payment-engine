@@ -486,7 +486,22 @@ const getPaymentsWithFilters = async (filters: IPaymentFilters) => {
   const match: Record<string, any> = {};
 
   if (filters.status && filters.status !== "all") match.status = filters.status;
-  if (filters.projectId) match.projectId = filters.projectId;
+  if (Array.isArray(filters.projectIds)) {
+    if (filters.projectIds.length === 0) {
+      // Caller explicitly scoped to no projects; return no transactions.
+      match.projectId = { $in: ["__none__"] };
+    } else if (filters.projectId) {
+      if (!filters.projectIds.includes(filters.projectId)) {
+        match.projectId = { $in: ["__none__"] };
+      } else {
+        match.projectId = filters.projectId;
+      }
+    } else {
+      match.projectId = { $in: filters.projectIds };
+    }
+  } else if (filters.projectId) {
+    match.projectId = filters.projectId;
+  }
   if (filters.transactionId) {
     match.transactionId = { $regex: filters.transactionId, $options: "i" };
   }

@@ -6,7 +6,7 @@ declare module "express-session" {
       userId: string;
       name: string;
       email: string;
-      role: "admin" | "super_admin";
+      role: "admin" | "super_admin" | "user";
     };
   }
 }

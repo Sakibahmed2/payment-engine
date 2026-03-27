@@ -5,14 +5,11 @@ import { Project } from "../modules/project/project.model";
 import { Transaction } from "../modules/transaction/transaction.model";
 import { Types } from "mongoose";
 import { GatewayFactory } from "../modules/gateway/gateway.factory";
-import {
-  sessionAuth,
-  superAdminOnly,
-} from "../middlewares/session.auth.middleware";
+import { sessionAuth } from "../middlewares/session.auth.middleware";
 import { ProjectServices } from "../modules/project/project.service";
 import { PaymentService } from "../modules/payment/payment.service";
 import { decryptProjectSecret } from "../utils/secretVault";
-import { Admin } from "../modules/admin/admin.model";
+import { Users } from "../modules/user/user.model";
 import { GatewayName } from "../modules/transaction/transaction.interface";
 import {
   GATEWAY_NAMES,
@@ -21,6 +18,8 @@ import {
 } from "../modules/gateway/gateway.catalog";
 import { uploadImageToMediaStorage } from "../utils/mediaStorage";
 import { APP_PATHS } from "../config/url.config";
+import { AdminServices } from "../modules/user/user.service";
+import { USER_ROLE } from "../modules/user/user.interface";
 
 const router = Router();
 
@@ -154,6 +153,30 @@ const getManualPaymentInfo = (manual: any) => {
 
 const isValidEmail = (value: string): boolean => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+};
+
+const getSessionActor = (req: Request) => {
+  const sessionUser = req.session.admin;
+  if (!sessionUser) {
+    throw new Error("Unauthorized");
+  }
+
+  return {
+    userId: sessionUser.userId,
+    role: sessionUser.role as USER_ROLE,
+    email: sessionUser.email,
+  };
+};
+
+const getProjectScopeFilter = (req: Request): Record<string, any> => {
+  const actor = getSessionActor(req);
+  if (actor.role === USER_ROLE.SUPER_ADMIN) {
+    return {};
+  }
+
+  return {
+    createdBy: new Types.ObjectId(actor.userId),
+  };
 };
 
 const sendErrorResponse = (
@@ -457,7 +480,7 @@ router.post("/login", async (req: Request, res: Response) => {
       });
     }
 
-    const admin = await Admin.findOne({ email }).select("+password");
+    const admin = await Users.findOne({ email }).select("+password");
     if (!admin) {
       return res.render("pages/login", {
         title: "Login",
@@ -498,16 +521,31 @@ router.get("/logout", (req: Request, res: Response) => {
 // *** Protected Pages **
 router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
   try {
+    const projectFilter = getProjectScopeFilter(req);
+    const ownedProjects = await Project.find(projectFilter)
+      .select("projectId")
+      .lean();
+
+    const ownedProjectIds = ownedProjects.map((project) => project.projectId);
+    const canAccessAll = req.session.admin?.role === USER_ROLE.SUPER_ADMIN;
+    const paymentScope = canAccessAll
+      ? {}
+      : {
+          projectId: {
+            $in: ownedProjectIds.length ? ownedProjectIds : ["__none__"],
+          },
+        };
+
     const [totalProjects, totalPayments, successPayments, recentPayments] =
       await Promise.all([
-        Project.countDocuments(),
-        Transaction.countDocuments(),
-        Transaction.countDocuments({ status: "success" }),
-        Transaction.find().sort({ createdAt: -1 }).limit(10).lean(),
+        Project.countDocuments(projectFilter),
+        Transaction.countDocuments(paymentScope),
+        Transaction.countDocuments({ ...paymentScope, status: "success" }),
+        Transaction.find(paymentScope).sort({ createdAt: -1 }).limit(10).lean(),
       ]);
 
     const totalRevenue = await Transaction.aggregate([
-      { $match: { status: "success" } },
+      { $match: { ...paymentScope, status: "success" } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
     ]);
 
@@ -535,7 +573,7 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
 // Project management
 router.get("/projects", sessionAuth, async (req: Request, res: Response) => {
   try {
-    const projects = await Project.find()
+    const projects = await Project.find(getProjectScopeFilter(req))
       .select("-secretKey")
       .sort({ createdAt: -1 })
       .lean();
@@ -684,7 +722,10 @@ router.get(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      const project = await Project.findById(req.params.id)
+      const project = await Project.findOne({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      })
         .select("-secretKey -secretKeyEncrypted")
         .lean();
 
@@ -723,7 +764,10 @@ router.post(
       const isNonEmpty = (v: any) =>
         typeof v === "string" && v.trim().length > 0;
 
-      const existing = await Project.findById(req.params.id)
+      const existing = await Project.findOne({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      })
         .select(
           [
             "-secretKey",
@@ -929,7 +973,10 @@ router.post(
 
       res.redirect(`/projects/${existing._id}`);
     } catch (e: any) {
-      const project = await Project.findById(req.params.id)
+      const project = await Project.findOne({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      })
         .select("-secretKey -secretKeyEncrypted")
         .lean();
 
@@ -958,7 +1005,10 @@ router.get(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      const project = await Project.findById(req.params.id)
+      const project = await Project.findOne({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      })
         .select("-secretKey +secretKeyEncrypted +gateways.stripe.webhookSecret")
         .lean();
 
@@ -1028,7 +1078,10 @@ router.post(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      await Project.findByIdAndDelete(req.params.id);
+      await Project.findOneAndDelete({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      });
       res.redirect("/projects?success=Project deleted successfully");
     } catch {
       res.redirect("/projects?error=Failed to delete project");
@@ -1041,7 +1094,10 @@ router.post(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      const project = await Project.findById(req.params.id);
+      const project = await Project.findOne({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      });
       if (project) {
         project.isActive = !project.isActive;
         await project.save();
@@ -1060,7 +1116,10 @@ router.post(
     try {
       const { gatewayType } = req.body as any;
 
-      const project = await Project.findById(req.params.id).select(
+      const project = await Project.findOne({
+        _id: req.params.id,
+        ...getProjectScopeFilter(req),
+      }).select(
         [
           "+gateways.sslcommerz.storePass",
           "+gateways.bkash.appSecret",
@@ -1184,19 +1243,48 @@ router.post(
 
 router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
   try {
+    const scopedProjects = await Project.find(getProjectScopeFilter(req))
+      .select("projectId projectName")
+      .lean();
+    const scopedProjectIds = scopedProjects.map((project) => project.projectId);
+    const requestedProjectId = String(req.query.projectId || "").trim();
+    const isSuperAdmin = req.session.admin?.role === USER_ROLE.SUPER_ADMIN;
+
+    if (
+      requestedProjectId &&
+      !isSuperAdmin &&
+      !scopedProjectIds.includes(requestedProjectId)
+    ) {
+      return res.status(403).render("pages/error", {
+        title: "Forbidden",
+        errorCode: 403,
+        errorMessage:
+          "You do not have permission to view payments for this project.",
+        admin: req.session.admin,
+      });
+    }
+
+    const safeProjectId =
+      !requestedProjectId ||
+      isSuperAdmin ||
+      scopedProjectIds.includes(requestedProjectId)
+        ? requestedProjectId || undefined
+        : "__none__";
+
     const [result, projects] = await Promise.all([
       PaymentService.getPaymentsWithFilters({
-        page: req.query.page ? parseInt(req.query.page as string, 1) : 1,
-        limit: req.query.limit ? parseInt(req.query.limit as string, 20) : 20,
+        page: req.query.page ? parseInt(req.query.page as string, 10) : 1,
+        limit: req.query.limit ? parseInt(req.query.limit as string, 10) : 20,
         status: req.query.status as string | undefined,
-        projectId: req.query.projectId as string | undefined,
+        projectId: safeProjectId,
+        projectIds: isSuperAdmin ? undefined : scopedProjectIds,
         customerName: req.query.customerName as string | undefined,
         customerPhone: req.query.customerPhone as string | undefined,
         transactionId: req.query.transactionId as string | undefined,
         startDate: req.query.startDate as string | undefined,
         endDate: req.query.endDate as string | undefined,
       }),
-      Project.find().select("projectId projectName").lean(),
+      Promise.resolve(scopedProjects),
     ]);
 
     res.render("pages/payments", {
@@ -1231,6 +1319,18 @@ router.post(
 
       const payment = await Transaction.findOne({ transactionId });
       if (!payment) throw new Error("Transaction not found");
+
+      if (req.session.admin?.role !== USER_ROLE.SUPER_ADMIN) {
+        const ownedProject = await Project.findOne({
+          projectId: payment.projectId,
+          createdBy: new Types.ObjectId(req.session.admin!.userId),
+        }).lean();
+
+        if (!ownedProject) {
+          throw new Error("You do not have permission to approve this payment");
+        }
+      }
+
       if (payment.status !== "pending") {
         throw new Error("Only pending payments can be approved");
       }
@@ -1284,7 +1384,7 @@ router.get(
   sessionAuth,
   async (req: Request, res: Response) => {
     try {
-      const projects = await Project.find()
+      const projects = await Project.find(getProjectScopeFilter(req))
         .select("projectName projectId gateways")
         .lean();
 
@@ -1340,7 +1440,10 @@ router.post(
       }
       if (!cleanPhone) throw new Error("Customer phone is required");
 
-      const project = await Project.findById(cleanProjectId).select(
+      const project = await Project.findOne({
+        _id: cleanProjectId,
+        ...getProjectScopeFilter(req),
+      }).select(
         "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey",
       );
       if (!project) throw new Error("Project not found");
@@ -1377,7 +1480,7 @@ router.post(
       // Redirect admin to the checkout page so they can pick gateway and complete payment
       return res.redirect(created.checkoutUrl);
     } catch (e: any) {
-      const projects = await Project.find()
+      const projects = await Project.find(getProjectScopeFilter(req))
         .select("projectName projectId gateways")
         .lean();
 
@@ -1412,76 +1515,40 @@ router.post(
 
 // ** Admin Management (super_admin only) **
 
-router.get(
-  "/admins",
-  sessionAuth,
-  superAdminOnly,
-  async (req: Request, res: Response) => {
-    try {
-      const admins = await Admin.find().sort({ createdAt: -1 }).lean();
-      res.render("pages/admins", {
-        title: "Admin Management",
-        admin: req.session.admin,
-        admins,
-        success: req.query.success || null,
-        error: req.query.error || null,
-      });
-    } catch {
-      res.render("pages/error", {
-        title: "Error",
-        errorCode: 500,
-        errorMessage: "Failed to load admins.",
-        admin: req.session.admin,
+router.get("/admins", sessionAuth, async (req: Request, res: Response) => {
+  try {
+    const role = req.session.admin?.role as USER_ROLE | undefined;
+    if (![USER_ROLE.SUPER_ADMIN, USER_ROLE.ADMIN].includes(role as USER_ROLE)) {
+      return res.status(403).render("pages/error", {
+        title: "Forbidden",
+        errorCode: 403,
+        errorMessage: "You do not have permission to access this resource.",
+        admin: req.session?.admin,
       });
     }
-  },
-);
 
-router.post(
-  "/admins/create",
-  sessionAuth,
-  superAdminOnly,
-  async (req: Request, res: Response) => {
-    try {
-      const { name, email, password, role } = req.body;
+    const users = await AdminServices.getUsersForManagement({
+      userId: req.session.admin!.userId,
+      role: req.session.admin!.role as USER_ROLE,
+      email: req.session.admin!.email,
+    });
 
-      const existing = await Admin.findOne({ email });
-      if (existing) {
-        return res.redirect(
-          "/admins?error=Admin with this email already exists",
-        );
-      }
-
-      const hashed = await bcrypt.hash(password, 12);
-      await Admin.create({
-        name,
-        email,
-        password: hashed,
-        role: role || "admin",
-      });
-
-      res.redirect("/admins?success=Admin created successfully");
-    } catch {
-      res.redirect("/admins?error=Failed to create admin");
-    }
-  },
-);
-
-router.post(
-  "/admins/:id/delete",
-  sessionAuth,
-  superAdminOnly,
-  async (req: Request, res: Response) => {
-    try {
-      if (req.params.id === req.session.admin!.userId) {
-        return res.redirect("/admins?error=You cannot delete yourself");
-      }
-      await Admin.findByIdAndDelete(req.params.id);
-      res.redirect("/admins?success=Admin deleted successfully");
-    } catch {
-      res.redirect("/admins?error=Failed to delete admin");
-    }
-  },
-);
+    res.render("pages/admins", {
+      title: "User Management",
+      admin: req.session.admin,
+      users,
+      canAssignPrivilegedRoles: role === USER_ROLE.SUPER_ADMIN,
+      success: req.query.success || null,
+      error: req.query.error || null,
+    });
+  } catch {
+    res.render("pages/error", {
+      title: "Error",
+      errorCode: 500,
+      errorMessage: "Failed to load users.",
+      admin: req.session.admin,
+    });
+  }
+});
 
 export const ViewRoutes = router;

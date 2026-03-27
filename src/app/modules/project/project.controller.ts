@@ -21,7 +21,11 @@ const getAllProject = catchAsync(async (req: Request, res: Response) => {
   const admin = (req as any).admin;
   const query = req.query as Record<string, string>;
 
-  const result = await ProjectServices.getAllProjects(query, admin.userId);
+  const result = await ProjectServices.getAllProjects(
+    query,
+    admin.userId,
+    admin.role,
+  );
 
   sendResponse(res, {
     statusCode: 200,

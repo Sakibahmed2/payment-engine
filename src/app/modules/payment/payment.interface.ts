@@ -21,6 +21,7 @@ export interface IPaymentFilters {
   limit?: number | string;
   status?: string;
   projectId?: string;
+  projectIds?: string[];
   customerName?: string;
   customerPhone?: string;
   transactionId?: string;

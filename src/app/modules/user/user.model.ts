@@ -1,16 +1,17 @@
 import mongoose, { Schema } from "mongoose";
-import { IAdmin } from "./admin.interface";
+import { IUser, USER_ROLE } from "./user.interface";
 
-const adminSchema = new Schema<IAdmin>(
+const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     password: { type: String, required: true, select: false },
     role: {
       type: String,
-      enum: ["admin", "super_admin"],
-      default: "admin",
+      enum: USER_ROLE,
+      default: USER_ROLE.USER,
     },
+    createdBy: { type: Schema.Types.ObjectId, ref: "Users", required: false },
   },
   {
     timestamps: true,
@@ -18,4 +19,4 @@ const adminSchema = new Schema<IAdmin>(
   },
 );
 
-export const Admin = mongoose.model<IAdmin>("Admin", adminSchema);
+export const Users = mongoose.model<IUser>("Users", userSchema);

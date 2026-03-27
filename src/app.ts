@@ -8,7 +8,7 @@ import { PaymentRoute } from "./app/modules/payment/payment.route";
 import { ViewRoutes } from "./app/routes/view.route";
 import { PaymentController } from "./app/modules/payment/payment.controller";
 import dotenv from "dotenv";
-import { AdminRoutes } from "./app/modules/admin/admin.route";
+import { AdminRoutes } from "./app/modules/user/user.route";
 import { globalErrorHandler } from "./app/middlewares/globalErrorHandler";
 import { APP_PATHS } from "./app/config/url.config";
 
