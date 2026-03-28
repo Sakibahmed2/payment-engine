@@ -176,6 +176,8 @@
     .gateway-logo.bkash i { color: #e2136e; }
     .gateway-logo.stripe { background: rgba(99, 91, 255, 0.1); }
     .gateway-logo.stripe i { color: #635bff; }
+    .gateway-logo.crypto { background: rgba(245, 158, 11, 0.12); }
+    .gateway-logo.crypto i { color: #b45309; }
     .gateway-logo.manual { background: rgba(16, 185, 129, 0.12); }
     .gateway-logo.manual i { color: #059669; }
     .gateway-info { flex: 1; }
@@ -366,6 +368,34 @@
     .manual-hint {
       font-size: 0.75rem;
       color: var(--text-muted);
+    }
+    .crypto-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: #fffaf0;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .crypto-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .crypto-select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.875rem;
+      color: var(--text);
+      background: #fff;
+    }
+    .crypto-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
     }
     /* Actions */
     .pay-btn {
@@ -567,6 +597,19 @@
           </div>
           <p class="manual-hint">After submit, your order will stay pending until an admin verifies and approves payment.</p>
         </div>
+        <div class="crypto-box" id="crypto-box">
+          <p class="crypto-title">Choose Crypto Currency / Network</p>
+          <div class="manual-field mb-0">
+            <label for="cryptoPayCurrency" class="manual-label">Pay Currency</label>
+            <select id="cryptoPayCurrency" name="cryptoPayCurrency" class="crypto-select">
+              <option value="">Select coin/network</option>
+              <% (cryptoPayCurrencyOptions || []).forEach(function(currency) { %>
+                <option value="<%= currency %>"><%= currency.toUpperCase() %></option>
+              <% }) %>
+            </select>
+            <p class="manual-hint mt-2 mb-0">Pick the coin/network you want the customer to pay with (for example USDTTRC20).</p>
+          </div>
+        </div>
         <!-- Actions -->
         <button type="submit" class="pay-btn" id="pay-btn" disabled>Pay Now</button>
         <button type="button" class="cancel-btn" onclick="window.history.back()">Cancel</button>
@@ -594,6 +637,8 @@
       var payBtn = document.getElementById('pay-btn');
       var errorBox = document.getElementById('gateway-error');
       var manualBox = document.getElementById('manual-box');
+      var cryptoBox = document.getElementById('crypto-box');
+      var cryptoPayCurrency = document.getElementById('cryptoPayCurrency');
       var manualTransactionId = document.getElementById('manualTransactionId');
       var manualScreenshot = document.getElementById('manualScreenshot');
       var manualScreenshotName = document.getElementById('manualScreenshotName');
@@ -623,6 +668,7 @@
       function update() {
         var checked = inputs.find(function (i) { return i.checked; });
         var isManual = checked && checked.value === 'manual';
+        var isCrypto = checked && checked.value === 'crypto';
         cards.forEach(function (c, idx) {
           if (inputs[idx].checked) c.classList.add('selected');
           else c.classList.remove('selected');
@@ -633,6 +679,9 @@
         if (manualBox) {
           manualBox.style.display = isManual ? 'block' : 'none';
         }
+        if (cryptoBox) {
+          cryptoBox.style.display = isCrypto ? 'block' : 'none';
+        }
         if (manualTransactionId) {
           if (isManual) {
             manualTransactionId.setAttribute('required', 'required');
@@ -640,7 +689,14 @@
             manualTransactionId.removeAttribute('required');
           }
         }
-        payBtn.textContent = isManual ? 'Submit Manual Payment' : 'Pay Now';
+        if (cryptoPayCurrency) {
+          if (isCrypto) {
+            cryptoPayCurrency.setAttribute('required', 'required');
+          } else {
+            cryptoPayCurrency.removeAttribute('required');
+          }
+        }
+        payBtn.textContent = isManual ? 'Submit Manual Payment' : (isCrypto ? 'Continue to Crypto Payment' : 'Pay Now');
         payBtn.disabled = !checked;
       }
       cards.forEach(function (card, idx) {
@@ -664,7 +720,28 @@
               return;
             }
           }
-          if (checked) return;
+          if (checked && checked.value === 'crypto') {
+            if (cryptoPayCurrency && !String(cryptoPayCurrency.value || '').trim()) {
+              event.preventDefault();
+              if (errorBox) {
+                errorBox.textContent = 'Please choose a crypto currency/network.';
+                errorBox.style.display = 'block';
+              }
+              cryptoPayCurrency.focus();
+              return;
+            }
+          }
+          if (checked) {
+            payBtn.disabled = true;
+            if (checked.value === 'manual') {
+              payBtn.textContent = 'Submitting...';
+            } else if (checked.value === 'crypto') {
+              payBtn.textContent = 'Starting Crypto...';
+            } else {
+              payBtn.textContent = 'Redirecting...';
+            }
+            return;
+          }
           event.preventDefault();
           if (errorBox) {
             errorBox.style.display = 'block';

@@ -42,6 +42,10 @@ const createProject = async (
   };
   gateways.bkash = gateways.bkash ?? { enabled: false };
   gateways.stripe = gateways.stripe ?? { enabled: false };
+  gateways.crypto = gateways.crypto ?? {
+    enabled: false,
+    apiUrl: process.env.NOWPAYMENTS_API_URL,
+  };
 
   if (legacySslPresent) {
     gateways.sslcommerz = {
@@ -102,6 +106,8 @@ const getAllProjects = async (
       "-gateways.bkash.password",
       "-gateways.stripe.secretKey",
       "-gateways.stripe.webhookSecret",
+      "-gateways.crypto.apiKey",
+      "-gateways.crypto.ipnKey",
     ].join(" "),
   );
 

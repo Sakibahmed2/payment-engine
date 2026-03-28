@@ -19,6 +19,7 @@ export const APP_PATHS = {
   paymentCancel: "/api/v1/payment/cancel",
   paymentBkashCallback: "/api/v1/payment/bkash/callback",
   paymentStripeWebhook: "/api/v1/payment/stripe/webhook",
+  paymentNowpaymentsWebhook: "/api/v1/payment/webhook/nowpayments",
   checkoutBase: "/checkout",
 } as const;
 

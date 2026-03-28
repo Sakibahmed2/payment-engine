@@ -30,6 +30,14 @@ export interface IGatewayStripe {
   configVersion?: "v1" | "v2";
 }
 
+export interface IGatewayCrypto {
+  enabled: boolean;
+  apiUrl?: string;
+  apiKey?: string;
+  publicKey?: string;
+  ipnKey?: string;
+}
+
 export interface IGatewayManual {
   enabled: boolean;
   displayName?: string;
@@ -58,6 +66,7 @@ export interface IProject {
     sslcommerz: IGatewaySSLCommerz;
     bkash: IGatewayBkash;
     stripe: IGatewayStripe;
+    crypto?: IGatewayCrypto;
     manual?: IGatewayManual;
   };
 

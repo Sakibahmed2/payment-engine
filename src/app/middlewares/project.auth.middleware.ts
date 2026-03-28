@@ -25,6 +25,8 @@ export const projectAuth = async (
         "+gateways.bkash.password",
         "+gateways.stripe.secretKey",
         "+gateways.stripe.webhookSecret",
+        "+gateways.crypto.apiKey",
+        "+gateways.crypto.ipnKey",
       ].join(" "),
     );
 

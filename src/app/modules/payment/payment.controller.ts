@@ -66,6 +66,17 @@ const stripeWebhook = catchAsync(async (req: Request, res: Response) => {
   res.status(200).json({ received: true });
 });
 
+const nowPaymentsWebhook = catchAsync(async (req: Request, res: Response) => {
+  const signature = req.headers["x-nowpayments-sig"] as string | undefined;
+  const rawBody = req.body as Buffer;
+
+  const result = await PaymentService.handleNowPaymentsWebhook(
+    rawBody,
+    signature,
+  );
+  res.status(200).json(result);
+});
+
 // Query endpoints for client projects
 const getPayments = catchAsync(async (req: Request, res: Response) => {
   const project = (req as any).project as IProject;
@@ -104,6 +115,7 @@ export const PaymentController = {
   sslcommerzValidate,
   bkashCallback,
   stripeWebhook,
+  nowPaymentsWebhook,
   getPayments,
   getPaymentStatus,
 };

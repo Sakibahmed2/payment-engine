@@ -5,6 +5,7 @@ import { createBkashGateway } from "./bkash.gateway";
 import { createManualGateway } from "./manual.gateway";
 import { createSSLCommerzGateway } from "./sslcommerz.gateway";
 import { createStripeGateway } from "./stripe.gateway";
+import { createCryptoGateway } from "./crypto.gateway";
 import { IPaymentGateway } from "./gateway.interface";
 import { APP_PATHS, buildAbsoluteUrl } from "../../config/url.config";
 
@@ -79,6 +80,28 @@ const validateManualConfig = (project: IProject) => {
   return cfg;
 };
 
+const validateCryptoConfig = (project: IProject) => {
+  const cfg = project.gateways?.crypto;
+
+  if (!cfg?.enabled) {
+    throw new AppError(400, "Requested gateway crypto is disabled");
+  }
+
+  const apiKey = cfg?.apiKey || process.env.NOWPAYMENTS_API_KEY;
+  if (!apiKey) {
+    throw new AppError(
+      400,
+      "NOWPayments API key is missing in project config or environment",
+    );
+  }
+
+  return {
+    apiKey,
+    baseUrl: cfg?.apiUrl || process.env.NOWPAYMENTS_API_URL,
+    ipnKey: cfg?.ipnKey || process.env.NOWPAYMENTS_IPN_KEY,
+  };
+};
+
 export const GATEWAY_CATALOG: Record<GatewayName, GatewayCatalogItem> = {
   sslcommerz: {
     option: {
@@ -134,6 +157,24 @@ export const GATEWAY_CATALOG: Record<GatewayName, GatewayCatalogItem> = {
         secretKey: cfg.secretKey,
         webhookSecret: cfg.webhookSecret,
         configVersion: cfg.configVersion,
+      });
+    },
+  },
+  crypto: {
+    option: {
+      name: "crypto",
+      label: "Crypto",
+      description: "Cryptocurrency payments via NOWPayments",
+      iconClass: "bi bi-currency-bitcoin",
+      logoClass: "crypto",
+    },
+    isEnabled: (project) => Boolean(project.gateways?.crypto?.enabled),
+    createGateway: (project) => {
+      const cfg = validateCryptoConfig(project);
+      return createCryptoGateway({
+        apiKey: cfg.apiKey,
+        baseUrl: cfg.baseUrl,
+        ipnKey: cfg.ipnKey,
       });
     },
   },

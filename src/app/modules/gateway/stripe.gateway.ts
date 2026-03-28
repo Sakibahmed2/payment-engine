@@ -65,6 +65,7 @@ export const createStripeGateway = (
     try {
       session = await stripe.checkout.sessions.create({
         mode: "payment",
+        client_reference_id: payload.transactionId,
         line_items: [
           {
             quantity: 1,
@@ -77,6 +78,12 @@ export const createStripeGateway = (
         ],
         success_url: payload.successUrl,
         cancel_url: payload.cancelUrl,
+        payment_intent_data: {
+          metadata: {
+            transactionId: payload.transactionId,
+            projectId: payload.projectId,
+          },
+        },
         metadata: {
           transactionId: payload.transactionId,
           projectId: payload.projectId,

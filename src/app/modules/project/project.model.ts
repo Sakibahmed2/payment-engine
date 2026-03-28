@@ -44,6 +44,13 @@ const projectSchema = new Schema<IProject>(
           default: "v1",
         },
       },
+      crypto: {
+        enabled: { type: Boolean, default: false },
+        apiUrl: { type: String },
+        apiKey: { type: String, select: false },
+        publicKey: { type: String },
+        ipnKey: { type: String, select: false },
+      },
       manual: {
         enabled: { type: Boolean, default: false },
         displayName: { type: String, default: "Manual" },

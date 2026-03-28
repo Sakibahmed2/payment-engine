@@ -35,6 +35,12 @@ app.post(
   PaymentController.stripeWebhook,
 );
 
+app.post(
+  APP_PATHS.paymentNowpaymentsWebhook,
+  express.raw({ type: "application/json" }),
+  PaymentController.nowPaymentsWebhook,
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());

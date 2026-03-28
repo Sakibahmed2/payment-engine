@@ -229,6 +229,7 @@
                 const _ssl = project?.gateways?.sslcommerz;
                 const _bkash = project?.gateways?.bkash;
                 const _stripe = project?.gateways?.stripe;
+                const _crypto = project?.gateways?.crypto;
                 const _manual = project?.gateways?.manual;
 
                 const sslEnabled = !!_ssl?.enabled;
@@ -242,6 +243,10 @@
                 const stripeEnabled = !!_stripe?.enabled;
                 const stripeHasRequired = !!(_stripe && _stripe.secretKey);
                 const stripeCanAdd = !_stripe || (!stripeEnabled && !stripeHasRequired);
+
+                const cryptoEnabled = !!_crypto?.enabled;
+                const cryptoHasRequired = !!(_crypto && (_crypto.apiKey || _crypto.apiUrl || _crypto.publicKey));
+                const cryptoCanAdd = !_crypto || (!cryptoEnabled && !cryptoHasRequired);
 
                 const manualEnabled = !!_manual?.enabled;
                 const manualHasRequired = !!(
@@ -258,7 +263,7 @@
                 );
                 const manualCanAdd = !_manual || !manualEnabled || !manualHasRequired;
 
-                const anyCanAdd = sslCanAdd || bkashCanAdd || stripeCanAdd || manualCanAdd;
+                const anyCanAdd = sslCanAdd || bkashCanAdd || stripeCanAdd || cryptoCanAdd || manualCanAdd;
               %>
               <div class="d-flex align-items-center justify-content-between">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 me-1"></i> Gateway Config</h6>
@@ -299,6 +304,17 @@
                     <% if (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled) { %>
                       <span class="badge bg-success">Enabled</span>
                       <div class="small text-muted mt-1">Webhook: <code><%= stripeWebhookConfigured ? 'configured' : 'not set' %></code></div>
+                    <% } else { %>
+                      <span class="badge bg-secondary">Disabled</span>
+                    <% } %>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-muted fw-semibold">Crypto</td>
+                  <td>
+                    <% if (project.gateways && project.gateways.crypto && project.gateways.crypto.enabled) { %>
+                      <span class="badge bg-success">Enabled</span>
+                      <div class="small text-muted mt-1">Provider: <code>NOWPayments</code></div>
                     <% } else { %>
                       <span class="badge bg-secondary">Disabled</span>
                     <% } %>
@@ -587,6 +603,54 @@
                       </div>
                       <div class="d-flex justify-content-end mt-3">
                         <button class="btn btn-sm btn-primary">Add Stripe</button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              <% } %>
+
+              <% if (typeof cryptoCanAdd !== 'undefined' && cryptoCanAdd) { %>
+                <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
+                  <input type="hidden" name="gatewayType" value="crypto">
+                  <div class="card mb-3">
+                    <div class="card-header d-flex align-items-center gap-2">
+                      <i class="bi bi-currency-bitcoin fs-5 text-warning"></i>
+                      <div>
+                        <div class="fw-bold">Crypto (NOWPayments)</div>
+                        <small class="text-muted">Not configured</small>
+                      </div>
+                    </div>
+                    <div class="card-body">
+                      <div class="row g-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">API URL</label>
+                            <input name="nowpaymentsApiUrl" class="form-control form-control-sm" placeholder="https://api.nowpayments.io/v1">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">API Key</label>
+                            <input name="nowpaymentsApiKey" class="form-control form-control-sm" placeholder="NOWPayments API key">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">Public Key</label>
+                            <input name="nowpaymentsPublicKey" class="form-control form-control-sm" placeholder="NOWPayments public key">
+                          </div>
+                        </div>
+                        <div class="col-md-6">
+                          <div class="mb-2">
+                            <label class="form-label">IPN Key</label>
+                            <input name="nowpaymentsIpnKey" class="form-control form-control-sm" placeholder="NOWPayments IPN secret key">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="d-flex justify-content-end mt-3">
+                        <button class="btn btn-sm btn-primary">Add Crypto Gateway</button>
                       </div>
                     </div>
                   </div>

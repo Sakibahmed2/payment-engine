@@ -4,6 +4,7 @@ export const PAYMENT_GATEWAY_NAMES = [
   "sslcommerz",
   "bkash",
   "stripe",
+  "crypto",
   "manual",
 ] as const;
 

@@ -19,11 +19,9 @@ export const runGatewayAction = async <T>(
   params: RunGatewayActionParams<T>,
 ): Promise<T> => {
   const meta = formatMeta(params);
-  console.log(`[Gateway] start ${meta}`);
 
   try {
     const result = await params.execute();
-    console.log(`[Gateway] success ${meta}`);
     return result;
   } catch (error: any) {
     console.error(
