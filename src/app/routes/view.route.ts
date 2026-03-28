@@ -155,6 +155,42 @@ const isValidEmail = (value: string): boolean => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 };
 
+const getCryptoPayCurrencyOptions = (): string[] => {
+  const sources = [
+    process.env.NOWPAYMENTS_DEFAULT_PAY_CURRENCY || "",
+    process.env.NOWPAYMENTS_PAY_CURRENCY_FALLBACKS || "",
+    process.env.NOWPAYMENTS_PREFERRED_PAY_CURRENCIES || "",
+  ];
+
+  const merged = sources
+    .flatMap((src) => src.split(","))
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+
+  const options = Array.from(new Set(merged));
+  if (!options.length) {
+    options.push("usdttrc20", "usdterc20", "usdtbsc", "btc", "eth");
+  }
+
+  return options;
+};
+
+const normalizeCryptoPayCurrency = (value: unknown): string => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+
+  if (!normalized) {
+    return "";
+  }
+
+  if (!/^[a-z0-9_-]{2,24}$/.test(normalized)) {
+    return "";
+  }
+
+  return normalized;
+};
+
 const getSessionActor = (req: Request) => {
   const sessionUser = req.session.admin;
   if (!sessionUser) {
@@ -284,6 +320,7 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
       project,
       checkoutBasePath: APP_PATHS.checkoutBase,
       gatewayOptions: getGatewayOptions(valid),
+      cryptoPayCurrencyOptions: getCryptoPayCurrencyOptions(),
       manualConfig,
       isPending: tx.status === "pending",
       validationError: null,
@@ -298,6 +335,55 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
     });
   }
 });
+
+// Crypto payment fallback page when NOWPayments returns address-based data
+router.get(
+  "/checkout/:transactionId/crypto",
+  async (req: Request, res: Response) => {
+    try {
+      const transactionId = req.params.transactionId as string;
+      const tx = await Transaction.findOne({ transactionId }).lean();
+
+      if (!tx) {
+        return res.render("pages/error", {
+          title: "Not Found",
+          errorCode: 404,
+          errorMessage: "Transaction not found.",
+          admin: req.session?.admin,
+        });
+      }
+
+      const project = await Project.findOne({ projectId: tx.projectId })
+        .select("projectName projectId successUrl failUrl cancelUrl")
+        .lean();
+
+      if (!project) {
+        return res.render("pages/error", {
+          title: "Not Found",
+          errorCode: 404,
+          errorMessage: "Project not found.",
+          admin: req.session?.admin,
+        });
+      }
+
+      const paymentData = (tx.paymentData || {}) as Record<string, any>;
+
+      return res.render("pages/crypto-payment", {
+        title: "Crypto Payment",
+        transaction: tx,
+        project,
+        paymentData,
+      });
+    } catch (e: any) {
+      return res.render("pages/error", {
+        title: "Error",
+        errorCode: 500,
+        errorMessage: e?.message || "Failed to load crypto payment page.",
+        admin: req.session?.admin,
+      });
+    }
+  },
+);
 
 // Endpoint to initialize a chosen gateway for an existing transaction
 router.post(
@@ -339,6 +425,7 @@ router.post(
           project,
           checkoutBasePath: APP_PATHS.checkoutBase,
           gatewayOptions: getGatewayOptions(valid),
+          cryptoPayCurrencyOptions: getCryptoPayCurrencyOptions(),
           manualConfig,
           isPending: tx.status === "pending",
           validationError: "Please select a payment gateway before continuing.",
@@ -358,7 +445,7 @@ router.post(
       }
 
       const project = await Project.findOne({ projectId: tx.projectId }).select(
-        "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey",
+        "+gateways.sslcommerz.storePass +gateways.bkash.appSecret +gateways.bkash.password +gateways.stripe.secretKey +gateways.crypto.apiKey +gateways.crypto.ipnKey",
       );
       if (!project) {
         throw new Error("Project not found for this transaction");
@@ -436,9 +523,20 @@ router.post(
         return res.redirect(pendingUrl);
       }
 
+      const cryptoPayCurrency = normalizeCryptoPayCurrency(
+        (req.body as any)?.cryptoPayCurrency,
+      );
+
+      if (gateway === "crypto" && !cryptoPayCurrency) {
+        throw new Error("Please choose a crypto currency/network.");
+      }
+
       const init = await PaymentService.initializeGatewayForTransaction(
         transactionId,
         gateway,
+        {
+          cryptoPayCurrency,
+        },
       );
 
       if (expectsJson(req)) {
@@ -452,12 +550,47 @@ router.post(
       // Redirect the user to the gateway URL
       return res.redirect(init.gatewayUrl);
     } catch (e: any) {
-      return sendErrorResponse(
-        req,
-        res,
-        400,
-        e?.message || "Failed to start payment.",
-      );
+      const message = e?.message || "Failed to start payment.";
+
+      if (!expectsJson(req)) {
+        try {
+          const transactionId = req.params.transactionId as string;
+          const tx = await Transaction.findOne({ transactionId }).lean();
+
+          if (tx) {
+            const project = await Project.findOne({
+              projectId: tx.projectId,
+            })
+              .select(
+                "projectName projectId gateways successUrl failUrl cancelUrl",
+              )
+              .lean();
+
+            if (project) {
+              const { valid } = getValidGatewayNames(project);
+              const manualConfig = getManualPaymentInfo(
+                (project as any)?.gateways?.manual,
+              );
+
+              return res.status(400).render("pages/checkout", {
+                title: "Checkout",
+                transaction: tx,
+                project,
+                checkoutBasePath: APP_PATHS.checkoutBase,
+                gatewayOptions: getGatewayOptions(valid),
+                cryptoPayCurrencyOptions: getCryptoPayCurrencyOptions(),
+                manualConfig,
+                isPending: tx.status === "pending",
+                validationError: message,
+              });
+            }
+          }
+        } catch {
+          // Fall through to default error response if checkout context cannot be rebuilt.
+        }
+      }
+
+      return sendErrorResponse(req, res, 400, message);
     }
   },
 );
@@ -621,6 +754,7 @@ router.post(
       const bk = gw.bkash || {};
       const st = gw.stripe || {};
       const mn = gw.manual || {};
+      const cr = gw.crypto || {};
       const manualQrImageUrls = toStringArray(
         mn.qrImageUrls ?? body.manualQrImageUrls,
       );
@@ -653,6 +787,16 @@ router.post(
             (st.configVersion ?? body.stripeConfigVersion ?? "v1") === "v2"
               ? "v2"
               : "v1",
+        },
+        crypto: {
+          enabled: isTruthy(cr.enabled) || isTruthy(body.cryptoEnabled),
+          apiUrl:
+            cr.apiUrl ??
+            body.nowpaymentsApiUrl ??
+            process.env.NOWPAYMENTS_API_URL,
+          apiKey: cr.apiKey ?? body.nowpaymentsApiKey,
+          publicKey: cr.publicKey ?? body.nowpaymentsPublicKey,
+          ipnKey: cr.ipnKey ?? body.nowpaymentsIpnKey,
         },
         manual: {
           enabled: isTruthy(mn.enabled) || isTruthy(body.manualEnabled),
@@ -777,6 +921,8 @@ router.post(
             "+gateways.bkash.password",
             "+gateways.stripe.secretKey",
             "+gateways.stripe.webhookSecret",
+            "+gateways.crypto.apiKey",
+            "+gateways.crypto.ipnKey",
           ].join(" "),
         )
         .lean();
@@ -810,6 +956,11 @@ router.post(
         stripeSecretKey,
         stripeWebhookSecret,
         stripeConfigVersion,
+        cryptoEnabled,
+        nowpaymentsApiUrl,
+        nowpaymentsApiKey,
+        nowpaymentsPublicKey,
+        nowpaymentsIpnKey,
         manualEnabled,
         manualDisplayName,
         manualQrImageUrl,
@@ -879,6 +1030,24 @@ router.post(
               : stripeConfigVersion === "v1"
                 ? "v1"
                 : ((existing as any).gateways?.stripe?.configVersion ?? "v1"),
+        },
+        crypto: {
+          ...(existing as any).gateways?.crypto,
+          enabled: isTruthy(cryptoEnabled),
+          apiUrl: isNonEmpty(nowpaymentsApiUrl)
+            ? nowpaymentsApiUrl
+            : ((existing as any).gateways?.crypto?.apiUrl ??
+              process.env.NOWPAYMENTS_API_URL),
+          apiKey: isNonEmpty(nowpaymentsApiKey)
+            ? nowpaymentsApiKey
+            : (existing as any).gateways?.crypto?.apiKey,
+          publicKey: isNonEmpty(nowpaymentsPublicKey)
+            ? nowpaymentsPublicKey
+            : ((existing as any).gateways?.crypto?.publicKey ??
+              process.env.NOWPAYMENTS_PUBLIC_KEY),
+          ipnKey: isNonEmpty(nowpaymentsIpnKey)
+            ? nowpaymentsIpnKey
+            : (existing as any).gateways?.crypto?.ipnKey,
         },
         manual: {
           ...(existing as any).gateways?.manual,
@@ -954,6 +1123,13 @@ router.post(
       if (mergedGateways.stripe.enabled) {
         if (!mergedGateways.stripe.secretKey) {
           throw new Error("Stripe Secret Key is required when enabled");
+        }
+      }
+      if (mergedGateways.crypto.enabled) {
+        if (!mergedGateways.crypto.apiKey && !process.env.NOWPAYMENTS_API_KEY) {
+          throw new Error(
+            "NOWPayments API Key is required when crypto is enabled",
+          );
         }
       }
 
@@ -1126,6 +1302,8 @@ router.post(
           "+gateways.bkash.password",
           "+gateways.stripe.secretKey",
           "+gateways.stripe.webhookSecret",
+          "+gateways.crypto.apiKey",
+          "+gateways.crypto.ipnKey",
         ].join(" "),
       );
 
@@ -1195,6 +1373,24 @@ router.post(
           secretKey,
           webhookSecret: webhookSecret || undefined,
           configVersion,
+        } as any;
+      } else if (gatewayType === "crypto") {
+        const apiUrl = (req.body.nowpaymentsApiUrl || "").trim();
+        const apiKey = (req.body.nowpaymentsApiKey || "").trim();
+        const publicKey = (req.body.nowpaymentsPublicKey || "").trim();
+        const ipnKey = (req.body.nowpaymentsIpnKey || "").trim();
+
+        if (!apiKey && !process.env.NOWPAYMENTS_API_KEY) {
+          throw new Error("NOWPayments API key is required");
+        }
+
+        project.gateways.crypto = {
+          enabled: true,
+          apiUrl: apiUrl || process.env.NOWPAYMENTS_API_URL,
+          apiKey: apiKey || process.env.NOWPAYMENTS_API_KEY || undefined,
+          publicKey:
+            publicKey || process.env.NOWPAYMENTS_PUBLIC_KEY || undefined,
+          ipnKey: ipnKey || process.env.NOWPAYMENTS_IPN_KEY || undefined,
         } as any;
       } else if (gatewayType === "manual") {
         const displayName = (req.body.manualDisplayName || "Manual").trim();

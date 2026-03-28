@@ -36,6 +36,15 @@ export const createProjectZodSchema = z
             webhookSecret: z.string().trim().min(1).optional(),
           })
           .optional(),
+        crypto: z
+          .object({
+            enabled: z.boolean().optional(),
+            apiUrl: z.string().trim().url().optional(),
+            apiKey: z.string().trim().min(1).optional(),
+            publicKey: z.string().trim().min(1).optional(),
+            ipnKey: z.string().trim().min(1).optional(),
+          })
+          .optional(),
         manual: z
           .object({
             enabled: z.boolean().optional(),
@@ -89,9 +98,16 @@ export const createProjectZodSchema = z
       data.gateways?.sslcommerz?.enabled === true || sslFromLegacy;
     const bkashEnabled = data.gateways?.bkash?.enabled === true;
     const stripeEnabled = data.gateways?.stripe?.enabled === true;
+    const cryptoEnabled = data.gateways?.crypto?.enabled === true;
     const manualEnabled = data.gateways?.manual?.enabled === true;
 
-    if (!sslEnabled && !bkashEnabled && !stripeEnabled && !manualEnabled) {
+    if (
+      !sslEnabled &&
+      !bkashEnabled &&
+      !stripeEnabled &&
+      !cryptoEnabled &&
+      !manualEnabled
+    ) {
       ctx.addIssue({
         code: "custom",
         message: "At least one payment gateway must be enabled",
@@ -170,5 +186,24 @@ export const createProjectZodSchema = z
           path: ["gateways", "stripe", "secretKey"],
         });
       // webhookSecret is optional but recommended
+    }
+
+    if (cryptoEnabled) {
+      const cfg = data.gateways?.crypto;
+      if (!cfg?.apiKey && !process.env.NOWPAYMENTS_API_KEY) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Crypto apiKey is required when crypto is enabled (or set NOWPAYMENTS_API_KEY in env)",
+          path: ["gateways", "crypto", "apiKey"],
+        });
+      }
+      if (cfg?.apiUrl && !cfg.apiUrl.startsWith("http")) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Crypto apiUrl must be a valid URL",
+          path: ["gateways", "crypto", "apiUrl"],
+        });
+      }
     }
   });

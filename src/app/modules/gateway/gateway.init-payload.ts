@@ -14,6 +14,9 @@ interface InitContext {
   };
   project: IProject;
   baseUrl: string;
+  selection?: {
+    cryptoPayCurrency?: string;
+  };
 }
 
 type InitPayloadBuilder = (context: InitContext) => Record<string, unknown>;
@@ -54,10 +57,25 @@ const buildManualPayload: InitPayloadBuilder = ({ transaction, project }) => ({
   successUrl: project.successUrl,
 });
 
+const buildCryptoPayload: InitPayloadBuilder = ({
+  transaction,
+  selection,
+}) => ({
+  amount: transaction.amount,
+  priceCurrency: (transaction.currency ?? "USD").toUpperCase(),
+  payCurrency:
+    selection?.cryptoPayCurrency ||
+    process.env.NOWPAYMENTS_DEFAULT_PAY_CURRENCY ||
+    "usdttrc20",
+  orderId: transaction.transactionId,
+  description: `Payment for order ${transaction.transactionId}`,
+});
+
 const INIT_PAYLOAD_BUILDERS: Record<GatewayName, InitPayloadBuilder> = {
   sslcommerz: buildSslCommerzPayload,
   bkash: buildBkashPayload,
   stripe: buildStripePayload,
+  crypto: buildCryptoPayload,
   manual: buildManualPayload,
 };
 

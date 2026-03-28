@@ -211,6 +211,7 @@
   .gateway-wrap.ssl { border-top: 3px solid var(--ssl-color); }
   .gateway-wrap.bkash { border-top: 3px solid var(--bkash-color); }
   .gateway-wrap.stripe { border-top: 3px solid var(--stripe-color); }
+  .gateway-wrap.crypto { border-top: 3px solid #f59e0b; }
 
   .gateway-wrap.is-enabled { box-shadow: var(--shadow); }
 
@@ -243,6 +244,7 @@
   .gateway-badge.ssl { background: #dbeafe; color: var(--ssl-color); }
   .gateway-badge.bkash { background: #d1fae5; color: var(--bkash-color); }
   .gateway-badge.stripe { background: #ede9fe; color: var(--stripe-color); }
+  .gateway-badge.crypto { background: #fffbeb; color: #b45309; }
 
   .gateway-name {
     font-size: 13.5px;
@@ -412,6 +414,8 @@
   .gw-pick-btn.bkash:hover { background: var(--success-light); }
   .gw-pick-btn.stripe { color: var(--stripe-color); border-color: #ddd6fe; }
   .gw-pick-btn.stripe:hover { background: #f5f3ff; }
+  .gw-pick-btn.crypto { color: #b45309; border-color: #fcd34d; }
+  .gw-pick-btn.crypto:hover { background: #fffbeb; }
 
   /* ── Sidebar sticky card ───────────────────── */
   .sidebar-tip {
@@ -706,6 +710,20 @@
             .filter(v => !!v);
           const showBkash = hasFormData && (formData.bkashEnabled || formData.bkashAppKey || formData.bkashAppSecret || formData.bkashUsername || formData.bkashPassword || formData.bkashCallbackUrl);
           const showStripe = hasFormData && (formData.stripeEnabled || formData.stripeSecretKey || formData.stripeWebhookSecret);
+          const showCrypto = hasFormData && (
+            formData.cryptoEnabled ||
+            formData.nowpaymentsApiUrl ||
+            formData.nowpaymentsApiKey ||
+            formData.nowpaymentsPublicKey ||
+            formData.nowpaymentsIpnKey ||
+            (formData.gateways && formData.gateways.crypto && (
+              formData.gateways.crypto.enabled ||
+              formData.gateways.crypto.apiUrl ||
+              formData.gateways.crypto.apiKey ||
+              formData.gateways.crypto.publicKey ||
+              formData.gateways.crypto.ipnKey
+            ))
+          );
           const showSsl = hasFormData && (formData.sslcommerzEnabled || formData.sslStoreId || formData.sslStorePass || formData.sslPaymentApi || formData.sslValidationApi);
           const showManual = hasFormData && (
             formData.manualEnabled ||
@@ -927,6 +945,66 @@
                   </div>
                 </div>
 
+                <!-- Crypto (NOWPayments) -->
+                <div id="gateway-crypto" class="gateway-wrap crypto <%= showCrypto ? '' : 'd-none' %>">
+                  <div class="gateway-header" onclick="toggleGatewayBody('crypto')">
+                    <div class="gateway-header-left">
+                      <div class="gateway-badge crypto"><i class="bi bi-currency-bitcoin"></i></div>
+                      <span class="gateway-name">Crypto (NOWPayments)</span>
+                      <span id="crypto-status" class="gateway-status off">Disabled</span>
+                    </div>
+                    <div class="gateway-toggle-row">
+                      <button
+                        type="button"
+                        class="gateway-doc-btn"
+                        onclick="event.stopPropagation(); openGatewayGuide('crypto')"
+                      >
+                        <i class="bi bi-journal-text"></i> Doc/Tutorial
+                      </button>
+                      <span class="toggle-label">Enable</span>
+                      <label class="toggle-switch" onclick="event.stopPropagation()">
+                        <input type="checkbox" id="cryptoEnabled" name="gateways[crypto][enabled]"
+                          <%= (hasFormData && (formData.cryptoEnabled || (formData.gateways && formData.gateways.crypto && formData.gateways.crypto.enabled))) ? 'checked' : '' %>
+                          onchange="updateStatus('crypto', this.checked)">
+                        <span class="toggle-thumb"></span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="gateway-body" id="body-crypto">
+                    <div class="form-row" style="margin-bottom:12px;">
+                      <div class="form-group">
+                        <label class="form-label" for="nowpaymentsApiUrl">API URL</label>
+                        <input type="url" class="form-control form-mono" id="nowpaymentsApiUrl" name="gateways[crypto][apiUrl]"
+                          value="<%= hasFormData ? (formData.nowpaymentsApiUrl || (formData.gateways && formData.gateways.crypto && formData.gateways.crypto.apiUrl) || '') : '' %>"
+                          placeholder="https://api.nowpayments.io/v1">
+                        <p class="form-hint">If blank, server uses <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">NOWPAYMENTS_API_URL</code>.</p>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="nowpaymentsApiKey">API Key</label>
+                        <input type="password" class="form-control form-mono" id="nowpaymentsApiKey" name="gateways[crypto][apiKey]"
+                          value="<%= hasFormData ? (formData.nowpaymentsApiKey || (formData.gateways && formData.gateways.crypto && formData.gateways.crypto.apiKey) || '') : '' %>"
+                          placeholder="your_nowpayments_api_key">
+                        <p class="form-hint">Leave blank to use <code style="font-family:var(--mono); font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">NOWPAYMENTS_API_KEY</code> from .env.</p>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="nowpaymentsPublicKey">Public Key <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="text" class="form-control form-mono" id="nowpaymentsPublicKey" name="gateways[crypto][publicKey]"
+                          value="<%= hasFormData ? (formData.nowpaymentsPublicKey || (formData.gateways && formData.gateways.crypto && formData.gateways.crypto.publicKey) || '') : '' %>"
+                          placeholder="NOWPayments public key">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="nowpaymentsIpnKey">IPN Key <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+                        <input type="password" class="form-control form-mono" id="nowpaymentsIpnKey" name="gateways[crypto][ipnKey]"
+                          value="<%= hasFormData ? (formData.nowpaymentsIpnKey || (formData.gateways && formData.gateways.crypto && formData.gateways.crypto.ipnKey) || '') : '' %>"
+                          placeholder="NOWPayments IPN secret">
+                        <p class="form-hint">Used to verify webhook signatures.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Manual -->
                 <div id="gateway-manual" class="gateway-wrap manual <%= showManual ? '' : 'd-none' %>">
                   <div class="gateway-header" onclick="toggleGatewayBody('manual')">
@@ -1005,6 +1083,9 @@
                     </button>
                     <button type="button" class="gw-pick-btn stripe" data-gateway="stripe">
                       <i class="bi bi-credit-card"></i> Stripe
+                    </button>
+                    <button type="button" class="gw-pick-btn crypto" data-gateway="crypto">
+                      <i class="bi bi-currency-bitcoin"></i> Crypto
                     </button>
                     <button type="button" class="gw-pick-btn" style="border-color:#86efac; color:#166534;" data-gateway="manual">
                       <i class="bi bi-person-check"></i> Manual
@@ -1111,6 +1192,16 @@
         'Paste the values here, then trigger a test event to confirm webhook validation.'
       ]
     },
+    crypto: {
+      title: 'Crypto (NOWPayments)',
+      steps: [
+        'Create/sign in to your NOWPayments merchant account.',
+        'Generate API key from API settings and keep it secret.',
+        'Set your IPN (webhook) callback URL to this app webhook endpoint.',
+        'Copy your IPN secret key for signature verification.',
+        'Paste credentials here and run a sandbox/test transaction to verify status updates.'
+      ]
+    },
     manual: {
       title: 'Manual',
       steps: [
@@ -1171,7 +1262,7 @@
   }
 
   function updateGatewayPicker() {
-    var names = ['sslcommerz', 'bkash', 'stripe', 'manual'];
+    var names = ['sslcommerz', 'bkash', 'stripe', 'crypto', 'manual'];
     var allVisible = names.every(function(n) {
       return isVisible(document.getElementById('gateway-' + n));
     });
@@ -1369,9 +1460,10 @@
   toggleRequired('sslcommerzEnabled', ['sslStoreId', 'sslStorePass', 'sslPaymentApi', 'sslValidationApi']);
   toggleRequired('bkashEnabled', ['bkashAppKey', 'bkashAppSecret', 'bkashUsername', 'bkashPassword']);
   toggleRequired('stripeEnabled', ['stripeSecretKey']);
+  toggleRequired('cryptoEnabled', ['nowpaymentsApiUrl']);
 
   // Init statuses
-  ['ssl', 'bkash', 'stripe', 'manual'].forEach(function(name) {
+  ['ssl', 'bkash', 'stripe', 'crypto', 'manual'].forEach(function(name) {
     var id = name === 'ssl' ? 'sslcommerzEnabled' : name + 'Enabled';
     var el = document.getElementById(id);
     if (el) updateStatus(name, el.checked);
@@ -1465,6 +1557,14 @@
       if (stripeEnabled) {
         var el = document.getElementById('stripeSecretKey');
         if (el && !el.value.trim()) { setFieldError('stripeSecretKey', 'Required for Stripe'); errors.push('stripeSecretKey required'); }
+      }
+
+      var cryptoEnabled = document.getElementById('cryptoEnabled') && document.getElementById('cryptoEnabled').checked;
+      if (cryptoEnabled) {
+        var apiUrl = document.getElementById('nowpaymentsApiUrl');
+        if (apiUrl && !apiUrl.value.trim()) {
+          setFieldError('nowpaymentsApiUrl', 'API URL is recommended (or keep .env NOWPAYMENTS_API_URL set)');
+        }
       }
 
       if (errors.length) {
