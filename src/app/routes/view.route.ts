@@ -155,26 +155,6 @@ const isValidEmail = (value: string): boolean => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 };
 
-const getCryptoPayCurrencyOptions = (): string[] => {
-  const sources = [
-    process.env.NOWPAYMENTS_DEFAULT_PAY_CURRENCY || "",
-    process.env.NOWPAYMENTS_PAY_CURRENCY_FALLBACKS || "",
-    process.env.NOWPAYMENTS_PREFERRED_PAY_CURRENCIES || "",
-  ];
-
-  const merged = sources
-    .flatMap((src) => src.split(","))
-    .map((item) => item.trim().toLowerCase())
-    .filter(Boolean);
-
-  const options = Array.from(new Set(merged));
-  if (!options.length) {
-    options.push("usdttrc20", "usdterc20", "usdtbsc", "btc", "eth");
-  }
-
-  return options;
-};
-
 const normalizeCryptoPayCurrency = (value: unknown): string => {
   const normalized = String(value || "")
     .trim()
@@ -320,7 +300,6 @@ router.get("/checkout/:transactionId", async (req: Request, res: Response) => {
       project,
       checkoutBasePath: APP_PATHS.checkoutBase,
       gatewayOptions: getGatewayOptions(valid),
-      cryptoPayCurrencyOptions: getCryptoPayCurrencyOptions(),
       manualConfig,
       isPending: tx.status === "pending",
       validationError: null,
@@ -425,7 +404,6 @@ router.post(
           project,
           checkoutBasePath: APP_PATHS.checkoutBase,
           gatewayOptions: getGatewayOptions(valid),
-          cryptoPayCurrencyOptions: getCryptoPayCurrencyOptions(),
           manualConfig,
           isPending: tx.status === "pending",
           validationError: "Please select a payment gateway before continuing.",
@@ -527,10 +505,6 @@ router.post(
         (req.body as any)?.cryptoPayCurrency,
       );
 
-      if (gateway === "crypto" && !cryptoPayCurrency) {
-        throw new Error("Please choose a crypto currency/network.");
-      }
-
       const init = await PaymentService.initializeGatewayForTransaction(
         transactionId,
         gateway,
@@ -578,7 +552,6 @@ router.post(
                 project,
                 checkoutBasePath: APP_PATHS.checkoutBase,
                 gatewayOptions: getGatewayOptions(valid),
-                cryptoPayCurrencyOptions: getCryptoPayCurrencyOptions(),
                 manualConfig,
                 isPending: tx.status === "pending",
                 validationError: message,

@@ -57,19 +57,64 @@ const buildManualPayload: InitPayloadBuilder = ({ transaction, project }) => ({
   successUrl: project.successUrl,
 });
 
+const roundTo = (value: number, digits: number): number => {
+  const factor = Math.pow(10, digits);
+  return Math.round(value * factor) / factor;
+};
+
+const resolveCryptoUsdAmount = (
+  amount: number,
+  currency?: string,
+): { amount: number; priceCurrency: string } => {
+  const normalizedCurrency = String(currency ?? "USD")
+    .trim()
+    .toUpperCase();
+
+  if (normalizedCurrency === "BDT") {
+    const rate = Number(process.env.NOWPAYMENTS_BDT_PER_USD || 122);
+    if (Number.isFinite(rate) && rate > 0) {
+      return {
+        amount: roundTo(amount / rate, 2),
+        priceCurrency: "USD",
+      };
+    }
+
+    // Safe fallback if env parsing fails.
+    return {
+      amount: roundTo(amount / 122, 2),
+      priceCurrency: "USD",
+    };
+  }
+
+  return {
+    amount,
+    priceCurrency: normalizedCurrency || "USD",
+  };
+};
+
 const buildCryptoPayload: InitPayloadBuilder = ({
   transaction,
+  project,
   selection,
-}) => ({
-  amount: transaction.amount,
-  priceCurrency: (transaction.currency ?? "USD").toUpperCase(),
+}) => {
+  const resolved = resolveCryptoUsdAmount(
+    transaction.amount,
+    transaction.currency,
+  );
+
+  return {
+    amount: resolved.amount,
+    priceCurrency: resolved.priceCurrency,
   payCurrency:
     selection?.cryptoPayCurrency ||
     process.env.NOWPAYMENTS_DEFAULT_PAY_CURRENCY ||
     "usdttrc20",
   orderId: transaction.transactionId,
   description: `Payment for order ${transaction.transactionId}`,
-});
+  successUrl: `${project.successUrl}?transactionId=${transaction.transactionId}`,
+  cancelUrl: `${project.cancelUrl}?transactionId=${transaction.transactionId}`,
+  };
+};
 
 const INIT_PAYLOAD_BUILDERS: Record<GatewayName, InitPayloadBuilder> = {
   sslcommerz: buildSslCommerzPayload,

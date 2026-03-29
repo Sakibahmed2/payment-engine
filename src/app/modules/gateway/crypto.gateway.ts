@@ -14,6 +14,8 @@ export interface CryptoCreatePaymentPayload {
   payCurrency?: string;
   orderId: string;
   description: string;
+  successUrl?: string;
+  cancelUrl?: string;
 }
 
 export interface CryptoVerifyPaymentPayload {
@@ -74,6 +76,13 @@ const NOWPAYMENTS_PREFERRED_PAY_CURRENCIES = (
 const NOWPAYMENTS_BDT_PER_USD = Number(
   process.env.NOWPAYMENTS_BDT_PER_USD || 122,
 );
+const NOWPAYMENTS_PREFER_INVOICE =
+  String(process.env.NOWPAYMENTS_PREFER_INVOICE || "true") === "true";
+const NOWPAYMENTS_INVOICE_FIXED_RATE =
+  String(process.env.NOWPAYMENTS_INVOICE_FIXED_RATE || "false") === "true";
+const NOWPAYMENTS_INVOICE_ALLOW_COIN_SELECTION =
+  String(process.env.NOWPAYMENTS_INVOICE_ALLOW_COIN_SELECTION || "true") ===
+  "true";
 
 const NOWPAYMENTS_FIAT_PER_USD_RATES = (
   process.env.NOWPAYMENTS_FIAT_PER_USD_RATES || ""
@@ -95,7 +104,7 @@ interface CurrencyCacheEntry {
   values: Set<string>;
 }
 
-let nowPaymentsCurrenciesCache: CurrencyCacheEntry | null = null;
+const nowPaymentsCurrenciesCache = new Map<string, CurrencyCacheEntry>();
 
 const getErrorDetails = (error: unknown): string => {
   if (error instanceof Error) {
@@ -146,28 +155,6 @@ const normalizePayCurrency = (value?: string): string => {
   }
 
   return normalized;
-};
-
-const buildPayCurrencyCandidates = (requested?: string): string[] => {
-  const hasRequested = String(requested || "").trim().length > 0;
-  const primary = normalizePayCurrency(requested);
-
-  // Fast-path: when the user explicitly selects a currency/network, do not
-  // try multiple alternatives because that adds avoidable latency.
-  if (hasRequested) {
-    return [primary];
-  }
-
-  const merged = [
-    primary,
-    ...PAY_CURRENCY_FALLBACKS,
-    ...NOWPAYMENTS_PREFERRED_PAY_CURRENCIES,
-  ];
-
-  return Array.from(new Set(merged)).slice(
-    0,
-    NOWPAYMENTS_MAX_FALLBACK_PAY_CURRENCY_CANDIDATES,
-  );
 };
 
 const filterSupportedCurrencies = (
@@ -253,11 +240,11 @@ const getSupportedCurrencies = async (
   apiKey: string,
 ): Promise<Set<string> | null> => {
   const now = Date.now();
-  if (
-    nowPaymentsCurrenciesCache &&
-    nowPaymentsCurrenciesCache.expiresAt > now
-  ) {
-    return nowPaymentsCurrenciesCache.values;
+  const cacheKey = `${baseUrl}|${apiKey}`;
+  const cached = nowPaymentsCurrenciesCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > now) {
+    return cached.values;
   }
 
   try {
@@ -283,10 +270,10 @@ const getSupportedCurrencies = async (
     }
 
     const values = new Set(list);
-    nowPaymentsCurrenciesCache = {
+    nowPaymentsCurrenciesCache.set(cacheKey, {
       values,
       expiresAt: now + NOWPAYMENTS_CURRENCIES_CACHE_TTL_MS,
-    };
+    });
     return values;
   } catch {
     return null;
@@ -393,6 +380,134 @@ const resolveGatewayUrl = (data: Record<string, any>): string => {
   );
 };
 
+const initiateHostedInvoice = async (
+  payload: CryptoCreatePaymentPayload,
+  creds: CryptoGatewayCredentials,
+): Promise<Record<string, any> | null> => {
+  const baseUrl = creds.baseUrl ?? DEFAULT_NOWPAYMENTS_BASE_URL;
+  const ipnCallbackUrl = buildIpnCallbackUrl(creds);
+  const supportedCurrencies = NOWPAYMENTS_ENABLE_CURRENCIES_PREFETCH
+    ? await getSupportedCurrencies(baseUrl, creds.apiKey)
+    : null;
+  const payCurrencyCandidates = buildInvoicePayCurrencyCandidates(
+    payload.payCurrency,
+  );
+  const candidates = NOWPAYMENTS_INVOICE_ALLOW_COIN_SELECTION
+    ? [normalizePayCurrency(payload.payCurrency)]
+    : filterSupportedCurrencies(payCurrencyCandidates, supportedCurrencies);
+  const priceOptions = buildPriceOptions(
+    payload.amount,
+    payload.priceCurrency,
+    supportedCurrencies,
+  );
+
+  if (!candidates.length || !priceOptions.length) {
+    return null;
+  }
+
+  let lastErrorMessage = "unknown error";
+
+  for (const priceOption of priceOptions) {
+    for (const payCurrency of candidates) {
+      let rateLimitAttempt = 0;
+
+      while (true) {
+        const invoiceBody: Record<string, any> = {
+          price_amount: priceOption.amount,
+          price_currency: priceOption.currency,
+          order_id: payload.orderId,
+          order_description: payload.description,
+          ipn_callback_url: ipnCallbackUrl,
+          success_url: payload.successUrl,
+          cancel_url: payload.cancelUrl,
+          is_fixed_rate: NOWPAYMENTS_INVOICE_FIXED_RATE,
+        };
+
+        // When true, let NOWPayments invoice UI show coin selection to user.
+        if (!NOWPAYMENTS_INVOICE_ALLOW_COIN_SELECTION) {
+          invoiceBody.pay_currency = payCurrency;
+        }
+
+        const response = await fetchWithTimeout(
+          `${baseUrl}/invoice`,
+          {
+            method: "POST",
+            headers: {
+              "x-api-key": creds.apiKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(invoiceBody),
+          },
+          NOWPAYMENTS_HTTP_TIMEOUT_MS,
+        );
+
+        const data = (await readResponseBody(response)) as Record<string, any>;
+        const isAppError =
+          typeof data === "object" &&
+          data !== null &&
+          (data as any).status === false;
+
+        if (response.ok && !isAppError) {
+          return data;
+        }
+
+        const detailsRaw =
+          typeof data === "string"
+            ? data
+            : String(
+                (data as any)?.message ||
+                  (data as any)?.code ||
+                  JSON.stringify(data) ||
+                  "",
+              );
+
+        lastErrorMessage = `NOWPayments invoice failed (${response.status}) [${priceOption.currency}->${payCurrency}|${priceOption.reason}]: ${detailsRaw}`;
+
+        if (response.status === 429) {
+          if (rateLimitAttempt >= NOWPAYMENTS_RATE_LIMIT_RETRIES) {
+            break;
+          }
+
+          const retryAfterMs = getRetryAfterMs(response);
+          const backoffMs =
+            retryAfterMs ??
+            NOWPAYMENTS_RATE_LIMIT_BACKOFF_MS * Math.pow(2, rateLimitAttempt);
+          rateLimitAttempt += 1;
+          await sleep(backoffMs);
+          continue;
+        }
+
+        const details = detailsRaw.toLowerCase();
+        const canRetryWithAnotherCurrency =
+          details.includes("estimate") ||
+          details.includes("rate") ||
+          details.includes("pair") ||
+          details.includes("unavailable") ||
+          details.includes("temporarily unavailable") ||
+          details.includes("try it in");
+
+        const indicatesUnsupportedPriceCurrency =
+          details.includes("currency") &&
+          details.includes("was not found") &&
+          details.includes(priceOption.currency);
+
+        if (indicatesUnsupportedPriceCurrency) {
+          break;
+        }
+
+        if (!canRetryWithAnotherCurrency) {
+          break;
+        }
+
+        break;
+      }
+    }
+  }
+
+  console.warn(lastErrorMessage);
+  return null;
+};
+
 const buildHostedRetryCurrencies = (selectedPayCurrency?: string): string[] => {
   const selected = normalizePayCurrency(selectedPayCurrency);
   return Array.from(
@@ -403,6 +518,24 @@ const buildHostedRetryCurrencies = (selectedPayCurrency?: string): string[] => {
   )
     .filter((currency) => currency !== selected)
     .slice(0, Math.max(0, NOWPAYMENTS_MAX_HOSTED_URL_RETRIES));
+};
+
+const buildInvoicePayCurrencyCandidates = (requested?: string): string[] => {
+  const normalizedRequested = normalizePayCurrency(requested);
+
+  // Invoice flow should be resilient even when the user selected one network
+  // that is temporarily unavailable.
+  const merged = [
+    normalizedRequested,
+    ...PAY_CURRENCY_FALLBACKS,
+    ...NOWPAYMENTS_HOSTED_CHECKOUT_RETRY_PAY_CURRENCIES,
+    ...NOWPAYMENTS_PREFERRED_PAY_CURRENCIES,
+  ];
+
+  return Array.from(new Set(merged)).slice(
+    0,
+    Math.max(1, NOWPAYMENTS_MAX_FALLBACK_PAY_CURRENCY_CANDIDATES + 2),
+  );
 };
 
 const resolveInternalCryptoCheckoutUrl = (orderId: string): string => {
@@ -443,7 +576,7 @@ const initiatePayment = async (
     ? await getSupportedCurrencies(baseUrl, creds.apiKey)
     : null;
   const candidates = filterSupportedCurrencies(
-    buildPayCurrencyCandidates(payload.payCurrency),
+    buildInvoicePayCurrencyCandidates(payload.payCurrency),
     supportedCurrencies,
   );
   const priceOptions = buildPriceOptions(
@@ -533,7 +666,10 @@ const initiatePayment = async (
           const canRetryWithAnotherCurrency =
             details.includes("estimate") ||
             details.includes("rate") ||
-            details.includes("pair");
+            details.includes("pair") ||
+            details.includes("unavailable") ||
+            details.includes("temporarily unavailable") ||
+            details.includes("try it in");
 
           const indicatesUnsupportedPriceCurrency =
             details.includes("currency") &&
@@ -614,9 +750,26 @@ export const createCryptoGateway = (
   const createPayment: IPaymentGateway["createPayment"] = async (
     payload: CryptoCreatePaymentPayload,
   ) => {
-    const data = (await initiatePayment(payload, creds)) as Record<string, any>;
     const selectedPayCurrency = normalizePayCurrency(payload.payCurrency);
     let gatewayUrl = "";
+
+    if (NOWPAYMENTS_PREFER_INVOICE) {
+      const invoiceData = await initiateHostedInvoice(payload, creds);
+      if (invoiceData) {
+        try {
+          gatewayUrl = resolveGatewayUrl(invoiceData);
+          return {
+            success: true,
+            gatewayUrl,
+            data: invoiceData,
+          };
+        } catch {
+          // Keep legacy create-payment fallback below.
+        }
+      }
+    }
+
+    const data = (await initiatePayment(payload, creds)) as Record<string, any>;
 
     try {
       gatewayUrl = resolveGatewayUrl(data);
