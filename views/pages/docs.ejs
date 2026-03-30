@@ -32,6 +32,16 @@
           <a class="nav-link px-0" href="#stripe-webhook">Stripe Webhook</a>
           <a class="nav-link px-0" href="#query-payments">Query Payments</a>
           <a class="nav-link px-0" href="#security">Security</a>
+          <hr class="my-2">
+          <a class="nav-link px-0" href="#gateway-setup">Gateway Setup Guide</a>
+          <a class="nav-link px-0" href="#gateway-prerequisites">Prerequisites</a>
+          <a class="nav-link px-0" href="#gateway-callbacks">Callback/Webhook URLs</a>
+          <a class="nav-link px-0" href="#stripe-account-setup">Stripe Setup</a>
+          <a class="nav-link px-0" href="#sslcommerz-account-setup">SSLCommerz Setup</a>
+          <a class="nav-link px-0" href="#bkash-account-setup">bKash Setup</a>
+          <a class="nav-link px-0" href="#nowpayments-account-setup">NOWPayments Setup</a>
+          <a class="nav-link px-0" href="#gateway-project-config">Project Configuration</a>
+          <a class="nav-link px-0" href="#gateway-troubleshooting">Troubleshooting</a>
         </nav>
       </div>
     </div>
@@ -247,6 +257,409 @@ Headers: x-client-key, x-secret-key</code></pre>
           <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Store your keys in environment variables, never in source code.</li>
           <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Rotate keys if you suspect a breach — create a new project and migrate.</li>
         </ul>
+      </section>
+
+      <!-- Gateway Setup Guide -->
+      <section id="gateway-setup" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Gateway Setup Guide (Step by Step)</h2>
+        <p class="mb-3">This tutorial is designed for beginners. Follow each step and add your screenshot inside every placeholder box.</p>
+        <div class="docs-lead-card">
+          <p class="mb-2"><strong>Follow this flow for all gateways:</strong></p>
+          <div class="docs-grid-cards">
+            <div class="docs-grid-card"><strong>1. Create Account</strong><br><span class="text-muted">Register and verify your business profile.</span></div>
+            <div class="docs-grid-card"><strong>2. Get Credentials</strong><br><span class="text-muted">Copy API key, secret, and webhook key.</span></div>
+            <div class="docs-grid-card"><strong>3. Configure URLs</strong><br><span class="text-muted">Set callback/webhook URL exactly.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="gateway-prerequisites" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Prerequisites</h2>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="setup-keymap h-100">
+              <h6 class="fw-bold mb-2">Business Information</h6>
+              <ul class="mb-0">
+                <li>Business email, name, and address</li>
+                <li>Owner or authorized person ID documents</li>
+                <li>Bank account details for settlement</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="setup-keymap h-100">
+              <h6 class="fw-bold mb-2">Technical Information</h6>
+              <ul class="mb-0">
+                <li>Public HTTPS server domain</li>
+                <li>Frontend success/fail/cancel URLs</li>
+                <li>Payment Engine project access</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="alert alert-secondary small mt-3 mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          For local testing, use a tunnel (for example ngrok) so gateways can reach your callback and webhook URLs.
+        </div>
+      </section>
+
+      <section id="gateway-callbacks" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Callback and Webhook URL Reference</h2>
+        <p>Replace <code>https://YOUR_SERVER_DOMAIN</code> with your real public server URL.</p>
+        <div class="table-responsive">
+          <table class="table table-bordered">
+            <thead class="table-light">
+              <tr><th>Gateway</th><th>Purpose</th><th>URL</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>SSLCommerz</td><td>Success</td><td><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/success</code></td></tr>
+              <tr><td>SSLCommerz</td><td>Fail</td><td><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/fail</code></td></tr>
+              <tr><td>SSLCommerz</td><td>Cancel</td><td><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/cancel</code></td></tr>
+              <tr><td>bKash</td><td>Callback</td><td><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/bkash/callback</code></td></tr>
+              <tr><td>Stripe</td><td>Webhook</td><td><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/stripe/webhook</code></td></tr>
+              <tr><td>NOWPayments</td><td>Webhook/IPN</td><td><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/webhook/nowpayments</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="stripe-account-setup" class="mb-5">
+        <div class="setup-gateway-header">
+          <h2 class="fw-bold border-bottom pb-2 mb-0">Stripe Account Setup</h2>
+          <span class="setup-gateway-badge stripe">Stripe</span>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 1</span><h6 class="mb-0">Create Stripe Account</h6></div>
+          <p class="mb-0">Go to <a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">dashboard.stripe.com</a>, sign up, verify email, and log in.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Step URL:</strong> <a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">https://dashboard.stripe.com/register</a></p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/stripe/step-1.png" alt="Stripe signup and email verification" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 2</span><h6 class="mb-0">Complete Business Verification</h6></div>
+          <p class="mb-0">Complete business profile, payout details, and any requested identity verification.</p>
+          
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 3</span><h6 class="mb-0">Get API Secret Key</h6></div>
+          <p class="mb-0">Open <code>Developers → API keys</code> and copy your secret key (<code>sk_test_...</code> in test mode).</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Step URL:</strong> <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener">https://dashboard.stripe.com/apikeys</a></p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/stripe/step-3.png" alt="Stripe API keys" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 4</span><h6 class="mb-0">Create Webhook Endpoint</h6></div>
+          <p class="mb-0">Set webhook URL to <code>https://YOUR_SERVER_DOMAIN/api/v1/payment/stripe/webhook</code>. Enable checkout and payment_intent success/failure events, then copy <code>whsec_...</code>.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Dashboard URL:</strong> <a href="https://dashboard.stripe.com/webhooks" target="_blank" rel="noopener">https://dashboard.stripe.com/webhooks</a></p>
+          <p class="small text-muted mt-1 mb-0"><strong>Endpoint URL to paste:</strong> <code>https://YOUR_SERVER_DOMAIN/api/v1/payment/stripe/webhook</code></p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/stripe/step-4.png" alt="Stripe webhook endpoint and selected events" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 5</span><h6 class="mb-0">Switch Test to Live</h6></div>
+          <p class="mb-0">Test first with <code>sk_test_...</code>. For production, replace with <code>sk_live_...</code> and live webhook secret.</p>
+          
+        </div>
+
+        <div class="setup-keymap">
+          <h6 class="fw-bold mb-2">Payment Engine Field Mapping</h6>
+          <ul class="mb-0">
+            <li><code>gateways.stripe.secretKey</code> = Stripe secret key</li>
+            <li><code>gateways.stripe.webhookSecret</code> = Stripe webhook signing secret</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="sslcommerz-account-setup" class="mb-5">
+        <div class="setup-gateway-header">
+          <h2 class="fw-bold border-bottom pb-2 mb-0">SSLCommerz Account Setup</h2>
+          <span class="setup-gateway-badge sslcommerz">SSLCommerz</span>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 1</span><h6 class="mb-0">Create Merchant Account</h6></div>
+          <p class="mb-0">Register from <a href="https://developer.sslcommerz.com" target="_blank" rel="noopener">developer.sslcommerz.com</a>.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Step URL:</strong> <a href="https://developer.sslcommerz.com/registration/" target="_blank" rel="noopener">https://developer.sslcommerz.com/registration/</a></p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/sslcommerz/step-1.png" alt="SSLCommerz merchant registration form" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 2</span><h6 class="mb-0">Submit KYC and Wait for Credential Email</h6></div>
+          <p class="mb-0">Complete merchant onboarding and wait for approval. SSLCommerz sends sandbox access details and credentials to the same email address used during registration.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Check:</strong> Inbox, Spam, and Promotions folders of your registered email.</p>
+         
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 3</span><h6 class="mb-0">Collect Store Credentials</h6></div>
+          <p class="mb-2">Open the SSLCommerz email and copy Store ID, Store Password, Payment API URL, and Validation API URL. If your account is also visible in portal, cross-check values there.</p>
+          <pre class="bg-dark text-light p-3 rounded mb-0"><code>Sandbox Payment API: https://sandbox.sslcommerz.com/gwprocess/v4/api.php
+Sandbox Validation API: https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php</code></pre>
+          <p class="small text-muted mt-2 mb-0"><strong>Portal URL:</strong> <a href="https://developer.sslcommerz.com" target="_blank" rel="noopener">https://developer.sslcommerz.com</a></p>
+         
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 4</span><h6 class="mb-0">Configure Callback URLs</h6></div>
+          <ul class="mb-0">
+            <li><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/success</code></li>
+            <li><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/fail</code></li>
+            <li><code>https://YOUR_SERVER_DOMAIN/api/v1/payment/cancel</code></li>
+          </ul>
+          <p class="small text-muted mt-2 mb-0"><strong>URLs to paste:</strong> success, fail, and cancel endpoints above.</p>
+         
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 5</span><h6 class="mb-0">Move Sandbox to Live</h6></div>
+          <p class="mb-0">After successful sandbox test, replace all credentials and API URLs with live values provided by SSLCommerz (usually shared to the registered business email after production approval).</p>
+          
+        </div>
+
+        <div class="setup-keymap">
+          <h6 class="fw-bold mb-2">Payment Engine Field Mapping</h6>
+          <ul class="mb-0">
+            <li><code>gateways.sslcommerz.storeId</code> = Store ID</li>
+            <li><code>gateways.sslcommerz.storePass</code> = Store Password</li>
+            <li><code>gateways.sslcommerz.paymentApi</code> = Payment API URL</li>
+            <li><code>gateways.sslcommerz.validationApi</code> = Validation API URL</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="bkash-account-setup" class="mb-5">
+        <div class="setup-gateway-header">
+          <h2 class="fw-bold border-bottom pb-2 mb-0">bKash Account Setup</h2>
+          <span class="setup-gateway-badge bkash">bKash</span>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 1</span><h6 class="mb-0">Create Merchant/Developer Account</h6></div>
+          <p class="mb-0">Open the bKash developer portal and create your merchant/developer account using your business email and phone.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Step URL:</strong> <a href="https://developer.bka.sh" target="_blank" rel="noopener">https://developer.bka.sh</a></p>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 2</span><h6 class="mb-0">Complete Merchant KYC</h6></div>
+          <p class="mb-2">Submit required business/KYC information and wait for activation/approval:</p>
+          <ul class="mb-0">
+            <li>Business name, address, and contact details</li>
+            <li>Trade license or relevant registration information</li>
+            <li>Authorized person identity details</li>
+            <li>Settlement bank account details</li>
+          </ul>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 3</span><h6 class="mb-0">Collect API Credentials</h6></div>
+          <p class="mb-2">After onboarding/approval, collect these values from the bKash dashboard or official credential communication:</p>
+          <ul class="mb-0">
+            <li>App Key</li>
+            <li>App Secret</li>
+            <li>Username</li>
+            <li>Password</li>
+            <li>API Base URL (sandbox or production)</li>
+          </ul>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 4</span><h6 class="mb-0">Set Callback URL</h6></div>
+          <p class="mb-0">Set callback URL in bKash configuration to <code>https://YOUR_SERVER_DOMAIN/api/v1/payment/bkash/callback</code>.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>URL to paste:</strong> <code>https://YOUR_SERVER_DOMAIN/api/v1/payment/bkash/callback</code></p>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 5</span><h6 class="mb-0">Test and Go Live</h6></div>
+          <p class="mb-2">Use sandbox first, then move to live:</p>
+          <ul class="mb-0">
+            <li>Test complete payment flow with sandbox credentials and sandbox base URL</li>
+            <li>Confirm callback returns properly to Payment Engine</li>
+            <li>Replace with production credentials and production base URL for live</li>
+            <li>Run one low-value live verification payment before full rollout</li>
+          </ul>
+        </div>
+
+        <div class="setup-keymap">
+          <h6 class="fw-bold mb-2">Payment Engine Field Mapping</h6>
+          <ul class="mb-0">
+            <li><code>gateways.bkash.appKey</code> = App Key</li>
+            <li><code>gateways.bkash.appSecret</code> = App Secret</li>
+            <li><code>gateways.bkash.username</code> = Username</li>
+            <li><code>gateways.bkash.password</code> = Password</li>
+            <li><code>gateways.bkash.callbackUrl</code> = Optional callback override</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="nowpayments-account-setup" class="mb-5">
+        <div class="setup-gateway-header">
+          <h2 class="fw-bold border-bottom pb-2 mb-0">NOWPayments Account Setup (Crypto)</h2>
+          <span class="setup-gateway-badge crypto">NOWPayments</span>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 1</span><h6 class="mb-0">Create NOWPayments Account</h6></div>
+          <p class="mb-0">Sign up at <a href="https://nowpayments.io" target="_blank" rel="noopener">nowpayments.io</a> and verify email.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>Step URL:</strong> <a href="https://nowpayments.io" target="_blank" rel="noopener">https://nowpayments.io</a></p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/nowpayments/step-1.png" alt="NOWPayments signup and email verification" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 2</span><h6 class="mb-0">Open API Settings</h6></div>
+          <p class="mb-0">Open API settings section where API key and IPN options are available.</p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/nowpayments/step-2.png" alt="NOWPayments API settings dashboard" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 3</span><h6 class="mb-0">Generate API Key and IPN Key</h6></div>
+          <p class="mb-0">Generate/copy API key and IPN secret key; store them securely.</p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/nowpayments/step-3.png" alt="NOWPayments API and IPN keys" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 4</span><h6 class="mb-0">Configure Webhook/IPN URL</h6></div>
+          <p class="mb-0">Set webhook URL to <code>https://YOUR_SERVER_DOMAIN/api/v1/payment/webhook/nowpayments</code>.</p>
+          <p class="small text-muted mt-2 mb-0"><strong>URL to paste:</strong> <code>https://YOUR_SERVER_DOMAIN/api/v1/payment/webhook/nowpayments</code></p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/gateway-setup/nowpayments/step-4.png" alt="NOWPayments webhook URL setting" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 5</span><h6 class="mb-0">Validate Payment Status Flow</h6></div>
+          <p class="mb-0">Run a low-value test and confirm webhook updates status in Payment Engine correctly.</p>
+          
+        </div>
+
+        <div class="setup-keymap">
+          <h6 class="fw-bold mb-2">Payment Engine Field Mapping</h6>
+          <ul class="mb-0">
+            <li><code>gateways.crypto.apiKey</code> = NOWPayments API key</li>
+            <li><code>gateways.crypto.ipnKey</code> = NOWPayments IPN key</li>
+            <li><code>gateways.crypto.publicKey</code> = Optional public key</li>
+            <li><code>gateways.crypto.apiUrl</code> = Optional API URL override</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="gateway-project-config" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Configure in Payment Engine Project</h2>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 1</span><h6 class="mb-0">Set Redirect URLs</h6></div>
+          <p class="mb-0">Set these fields in project configuration: <code>successUrl</code>, <code>failUrl</code>, <code>cancelUrl</code>.</p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/payment-engine-setup/step-1.png" alt="Payment Engine project redirect URL configuration" class="setup-screenshot-img">
+          </div>
+        </div>
+
+        <div class="setup-step-card mb-3">
+          <div class="setup-step-title"><span class="setup-step-number">Step 2</span><h6 class="mb-0">Enable Gateways and Save Keys</h6></div>
+          <p class="mb-0">Enable required gateways and add credentials for each one.</p>
+          <div class="setup-screenshot-box">
+            <img src="/assets/payment-engine-setup/step-2.png" alt="Payment Engine project gateway configuration form" class="setup-screenshot-img">
+          </div>
+        </div>
+
+      
+
+        <h6 class="fw-bold">Example Payload</h6>
+        <pre class="bg-dark text-light p-3 rounded"><code>{
+  "projectName": "My Shop",
+  "successUrl": "https://merchant.example.com/payment/success",
+  "failUrl": "https://merchant.example.com/payment/fail",
+  "cancelUrl": "https://merchant.example.com/payment/cancel",
+  "gateways": {
+    "stripe": {
+      "enabled": true,
+      "secretKey": "sk_test_xxx",
+      "webhookSecret": "whsec_xxx"
+    },
+    "sslcommerz": {
+      "enabled": true,
+      "storeId": "your_store_id",
+      "storePass": "your_store_pass",
+      "paymentApi": "https://sandbox.sslcommerz.com/gwprocess/v4/api.php",
+      "validationApi": "https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php"
+    },
+    "bkash": {
+      "enabled": true,
+      "appKey": "your_app_key",
+      "appSecret": "your_app_secret",
+      "username": "your_username",
+      "password": "your_password",
+      "callbackUrl": "https://pay.example.com/api/v1/payment/bkash/callback"
+    },
+    "crypto": {
+      "enabled": true,
+      "apiKey": "your_nowpayments_api_key",
+      "ipnKey": "your_nowpayments_ipn_key",
+      "apiUrl": "https://api.nowpayments.io/v1"
+    }
+  }
+}</code></pre>
+      </section>
+
+      <section id="gateway-troubleshooting" class="mb-5">
+        <h2 class="fw-bold border-bottom pb-2">Troubleshooting</h2>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="setup-keymap h-100">
+              <h6 class="fw-bold">Webhook/Callback Not Received</h6>
+              <ul class="mb-0">
+                <li>Ensure URL is public and HTTPS.</li>
+                <li>Confirm route path is exact.</li>
+                <li>Check delivery logs in gateway dashboard.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="setup-keymap h-100">
+              <h6 class="fw-bold">Signature Verification Failed</h6>
+              <ul class="mb-0">
+                <li>Check Stripe <code>webhookSecret</code>.</li>
+                <li>Check NOWPayments <code>ipnKey</code>.</li>
+                <li>Do not alter raw webhook body.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="setup-keymap h-100">
+              <h6 class="fw-bold">Payment Stuck in Pending</h6>
+              <ul class="mb-0">
+                <li>Avoid mixing test and live credentials.</li>
+                <li>Check callback/webhook logs.</li>
+                <li>Confirm using payment status endpoint.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="setup-keymap h-100">
+              <h6 class="fw-bold">Go-Live Checklist</h6>
+              <ul class="mb-0">
+                <li>Keep test and live credentials separate.</li>
+                <li>Store all secrets in backend only.</li>
+                <li>Test both success and failure flows.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </section>
 
     </div>

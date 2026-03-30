@@ -22,6 +22,7 @@ A multi-project SSLCommerz payment gateway engine with API key authentication, b
 7. [Postman Environment Setup](#postman-environment-setup)
 8. [Payment Flow Diagram](#payment-flow-diagram)
 9. [Security Design](#security-design)
+10. [Gateway Account Setup Guide](#gateway-account-setup-guide)
 
 ---
 
@@ -545,6 +546,14 @@ Create a Postman Environment called **"Payment Engine"** with these variables:
     ▼
 [Client Frontend — shows payment result to user]
 ```
+
+---
+
+## Gateway Account Setup Guide
+
+For complete, beginner-friendly account setup instructions (including screenshot placeholders) for Stripe, SSLCommerz, bKash, and NOWPayments, see:
+
+- [docs/payment-gateway-setup-guide.md](docs/payment-gateway-setup-guide.md)
 
 ---
 
