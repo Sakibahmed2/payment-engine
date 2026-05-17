@@ -17,6 +17,13 @@ const projectSchema = new Schema<IProject>(
     },
     isActive: { type: Boolean, default: true },
 
+    // Assigned user from license system
+    assignedUserEmail: { type: String },
+    assignedUserName: { type: String },
+    assignedUserId: { type: String },
+    packageName: { type: String },
+    enabledGateways: [{ type: String }],
+
     // Payment gateway configurations
     gateways: {
       sslcommerz: {

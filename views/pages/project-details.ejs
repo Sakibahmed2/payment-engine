@@ -470,7 +470,10 @@
             <div class="modal-body">
               <p class="small text-muted">Add one or more gateways to this project. Only gateways that are not yet added appear here.</p>
 
-              <% if (typeof sslCanAdd !== 'undefined' && sslCanAdd) { %>
+              <% const permittedGateways = Array.isArray(project.enabledGateways) ? project.enabledGateways : []; %>
+              <% const canShowGateway = function(key) { return !permittedGateways.length || permittedGateways.indexOf(key) !== -1; }; %>
+
+              <% if (typeof sslCanAdd !== 'undefined' && sslCanAdd && canShowGateway('sslcommerz')) { %>
                 <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
                   <input type="hidden" name="gatewayType" value="sslcommerz">
                   <div class="card mb-3">
@@ -518,7 +521,7 @@
                 </form>
               <% } %>
 
-              <% if (typeof bkashCanAdd !== 'undefined' && bkashCanAdd) { %>
+              <% if (typeof bkashCanAdd !== 'undefined' && bkashCanAdd && canShowGateway('bkash')) { %>
                 <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
                   <input type="hidden" name="gatewayType" value="bkash">
                   <div class="card mb-3">
@@ -575,7 +578,7 @@
                 </form>
               <% } %>
 
-              <% if (typeof stripeCanAdd !== 'undefined' && stripeCanAdd) { %>
+              <% if (typeof stripeCanAdd !== 'undefined' && stripeCanAdd && canShowGateway('stripe')) { %>
                 <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
                   <input type="hidden" name="gatewayType" value="stripe">
                   <div class="card mb-3">
@@ -609,7 +612,7 @@
                 </form>
               <% } %>
 
-              <% if (typeof cryptoCanAdd !== 'undefined' && cryptoCanAdd) { %>
+              <% if (typeof cryptoCanAdd !== 'undefined' && cryptoCanAdd && canShowGateway('crypto')) { %>
                 <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
                   <input type="hidden" name="gatewayType" value="crypto">
                   <div class="card mb-3">
@@ -657,7 +660,7 @@
                 </form>
               <% } %>
 
-              <% if (typeof manualCanAdd !== 'undefined' && manualCanAdd) { %>
+              <% if (typeof manualCanAdd !== 'undefined' && manualCanAdd && canShowGateway('manual')) { %>
                 <form method="POST" action="/projects/<%= project._id %>/gateways" class="mb-3">
                   <input type="hidden" name="gatewayType" value="manual">
                   <div class="card mb-3">

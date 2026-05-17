@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import type { Session, SessionData } from "express-session";
 
 declare module "express-session" {
   interface SessionData {
@@ -7,7 +8,19 @@ declare module "express-session" {
       name: string;
       email: string;
       role: "admin" | "super_admin" | "user";
+      usersType?: string;
+      projects?: Array<{ id: string; name?: string }>;
+      accessToken?: string;
+      refreshToken?: string;
     };
+  }
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      session: Session & Partial<SessionData>;
+    }
   }
 }
 

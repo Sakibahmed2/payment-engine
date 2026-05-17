@@ -68,6 +68,11 @@ const createProject = async (
     secretKeyEncrypted: encrypted ?? undefined,
     projectId,
     createdBy: adminId,
+    assignedUserEmail: (payload as any).assignedUserEmail,
+    assignedUserName: (payload as any).assignedUserName,
+    assignedUserId: (payload as any).assignedUserId,
+    packageName: (payload as any).packageName,
+    enabledGateways: (payload as any).enabledGateways,
   });
 
   // Return raw secretKey ONLY on creation (it's hashed in DB)

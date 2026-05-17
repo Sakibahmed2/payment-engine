@@ -61,6 +61,14 @@ app.use(
   }),
 );
 
+app.use((req, res, next) => {
+  res.locals.licenseProjectId = String(
+    process.env.LICENSE_PROJECT_ID || "",
+  ).trim();
+  res.locals.sessionAdmin = req.session?.admin || null;
+  next();
+});
+
 // View routes (server-rendered pages)
 app.use("/", ViewRoutes);
 

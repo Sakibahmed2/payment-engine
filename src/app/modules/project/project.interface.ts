@@ -62,6 +62,13 @@ export interface IProject {
   createdBy: Types.ObjectId;
   isActive: boolean;
 
+  // Assigned user from license system
+  assignedUserEmail?: string;
+  assignedUserName?: string;
+  assignedUserId?: string;
+  packageName?: string; // License package name (e.g., "Premium")
+  enabledGateways?: string[]; // Gateway keys enabled by license (e.g., ["sslcommerz", "stripe"])
+
   gateways: {
     sslcommerz: IGatewaySSLCommerz;
     bkash: IGatewayBkash;
