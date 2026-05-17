@@ -1,5 +1,4 @@
-import { Router, Request, Response } from "express";
-import bcrypt from "bcryptjs";
+import { Router, Request, Response, NextFunction } from "express";
 import multer from "multer";
 import { Project } from "../modules/project/project.model";
 import { Transaction } from "../modules/transaction/transaction.model";
@@ -9,7 +8,6 @@ import { sessionAuth } from "../middlewares/session.auth.middleware";
 import { ProjectServices } from "../modules/project/project.service";
 import { PaymentService } from "../modules/payment/payment.service";
 import { decryptProjectSecret } from "../utils/secretVault";
-import { Users } from "../modules/user/user.model";
 import { GatewayName } from "../modules/transaction/transaction.interface";
 import {
   GATEWAY_NAMES,
@@ -190,9 +188,62 @@ const getProjectScopeFilter = (req: Request): Record<string, any> => {
     return {};
   }
 
+  if (!Types.ObjectId.isValid(actor.userId)) {
+    return {
+      _id: { $exists: false },
+    };
+  }
+
   return {
     createdBy: new Types.ObjectId(actor.userId),
   };
+};
+
+const hasSidebarRestrictedAccess = (req: Request): boolean => {
+  const sessionAdmin = req.session?.admin;
+  if (!sessionAdmin) return false;
+
+  const usersType = String(sessionAdmin.usersType || "").toLowerCase();
+  const normalizedUserType =
+    usersType === "project_ownder" ? "project_owner" : usersType;
+
+  if (normalizedUserType === "super_admin") {
+    return true;
+  }
+
+  if (normalizedUserType !== "project_owner") {
+    return false;
+  }
+
+  const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
+  if (!licenseProjectId) {
+    return false;
+  }
+
+  return (
+    Array.isArray(sessionAdmin.projects) &&
+    sessionAdmin.projects.some(
+      (project: { id: string; name?: string }) =>
+        String(project?.id || "") === licenseProjectId,
+    )
+  );
+};
+
+const requireSidebarRestrictedAccess = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (hasSidebarRestrictedAccess(req)) {
+    return next();
+  }
+
+  return res.status(403).render("pages/error", {
+    title: "Unauthorized",
+    errorCode: 403,
+    errorMessage: "Unauthorized: You do not have access to this section.",
+    admin: req.session?.admin,
+  });
 };
 
 const sendErrorResponse = (
@@ -586,27 +637,67 @@ router.post("/login", async (req: Request, res: Response) => {
       });
     }
 
-    const admin = await Users.findOne({ email }).select("+password");
-    if (!admin) {
+    const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
+    if (!authEngineBase) {
       return res.render("pages/login", {
         title: "Login",
-        error: "Invalid email or password.",
+        error: "AUTH_ENGINE_BASE is not configured.",
       });
     }
 
-    const isMatch = await bcrypt.compare(password, admin.password);
-    if (!isMatch) {
+    const endpoint = `${authEngineBase.replace(/\/$/, "")}/api/v2/user/login`;
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        email: String(email).trim(),
+        password: String(password),
+      }),
+    });
+
+    const data = await response.json().catch(() => null);
+    const user = data?.user;
+    const accessToken = data?.access;
+    const refreshToken = data?.refresh;
+
+    if (!response.ok || !user || !accessToken || !refreshToken) {
+      const message =
+        data?.message || data?.detail || "Invalid email or password.";
       return res.render("pages/login", {
         title: "Login",
-        error: "Invalid email or password.",
+        error: String(message),
       });
     }
+
+    const usersType = String(user?.users_type || "user").toLowerCase();
+    const mappedRole: "admin" | "super_admin" | "user" =
+      usersType === "super_admin"
+        ? "super_admin"
+        : usersType === "project_owner"
+          ? "admin"
+          : "user";
 
     req.session.admin = {
-      userId: (admin._id as any).toString(),
-      name: admin.name,
-      email: admin.email,
-      role: admin.role,
+      userId: String(user?.id || ""),
+      name:
+        String(user?.full_name || "").trim() ||
+        String(`${user?.first_name || ""} ${user?.last_name || ""}`).trim() ||
+        String(user?.email || "User"),
+      email: String(user?.email || email).trim(),
+      role: mappedRole,
+      usersType,
+      projects: Array.isArray(user?.projects)
+        ? user.projects.map((project: any) => ({
+            id: String(project?.id || ""),
+            name: String(project?.name || ""),
+          }))
+        : [],
+      accessToken: String(accessToken),
+      refreshToken: String(refreshToken),
     };
 
     res.redirect("/dashboard");
@@ -619,21 +710,102 @@ router.post("/login", async (req: Request, res: Response) => {
 });
 
 router.get("/logout", (req: Request, res: Response) => {
-  req.session.destroy(() => {
-    res.redirect("/login");
-  });
+  (req as any).session = null;
+  res.clearCookie("session");
+  res.clearCookie("session.sig");
+
+  return res.status(200).send(`<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Logging out...</title>
+  </head>
+  <body>
+    <script>
+      (function () {
+        try {
+          localStorage.clear();
+        } catch (e) {}
+        try {
+          sessionStorage.clear();
+        } catch (e) {}
+
+        try {
+          document.cookie.split(';').forEach(function (cookie) {
+            var eqPos = cookie.indexOf('=');
+            var name = (eqPos > -1 ? cookie.substr(0, eqPos) : cookie).trim();
+            if (!name) return;
+            document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+          });
+        } catch (e) {}
+
+        window.location.replace('/login');
+      })();
+    </script>
+  </body>
+</html>`);
 });
+
+router.use(
+  ["/projects", "/payments", "/gateway-test"],
+  sessionAuth,
+  requireSidebarRestrictedAccess,
+);
 
 // *** Protected Pages **
 router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
   try {
-    const projectFilter = getProjectScopeFilter(req);
+    const sessionAdmin = req.session.admin;
+    const usersType = String(sessionAdmin?.usersType || "").toLowerCase();
+    const normalizedUserType =
+      usersType === "project_ownder" ? "project_owner" : usersType;
+    const licenseProjectId = String(
+      process.env.LICENSE_PROJECT_ID || "",
+    ).trim();
+    const hasLicenseProjectAccess = Boolean(
+      licenseProjectId &&
+      Array.isArray(sessionAdmin?.projects) &&
+      sessionAdmin.projects.some(
+        (project: { id: string; name?: string }) =>
+          String(project?.id || "") === licenseProjectId,
+      ),
+    );
+
+    const isSuperAdmin = normalizedUserType === "super_admin";
+    const isProjectOwner = normalizedUserType === "project_owner";
+    const isRegularUser = normalizedUserType === "user";
+
+    // Regular users should only see membership status message in dashboard.
+    if (isRegularUser) {
+      const message = hasLicenseProjectAccess
+        ? "you are a member of payment engine"
+        : "you r not user of payment engine";
+
+      return res.render("pages/dashboard", {
+        title: "Dashboard",
+        admin: req.session.admin,
+        dashboardMode: hasLicenseProjectAccess ? "member" : "not-member",
+        dashboardMessage: message,
+        stats: {
+          totalProjects: 0,
+          totalPayments: 0,
+          successPayments: 0,
+          totalRevenue: 0,
+        },
+        recentPayments: [],
+      });
+    }
+
+    // Super admin and project_owner with license access can see full dashboard.
+    const canAccessAll =
+      isSuperAdmin || (isProjectOwner && hasLicenseProjectAccess);
+    const projectFilter = canAccessAll ? {} : getProjectScopeFilter(req);
+
     const ownedProjects = await Project.find(projectFilter)
       .select("projectId")
       .lean();
-
     const ownedProjectIds = ownedProjects.map((project) => project.projectId);
-    const canAccessAll = req.session.admin?.role === USER_ROLE.SUPER_ADMIN;
     const paymentScope = canAccessAll
       ? {}
       : {
@@ -658,6 +830,8 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
     res.render("pages/dashboard", {
       title: "Dashboard",
       admin: req.session.admin,
+      dashboardMode: "full",
+      dashboardMessage: null,
       stats: {
         totalProjects,
         totalPayments,
@@ -707,6 +881,7 @@ router.get("/projects/create", sessionAuth, (req: Request, res: Response) => {
     admin: req.session.admin,
     error: null,
     formData: {},
+    process: process, // Pass process.env to template
   });
 });
 
@@ -803,6 +978,26 @@ router.post(
         gateways.sslcommerz.enabled = true;
       }
 
+      // Extract user assignment fields
+      const assignedUserEmail = body.assignedUserEmail;
+      const assignedUserName = body.assignedUserName;
+      const assignedUserId = body.assignedUserId;
+      const packageName = body.packageName;
+      const enabledGatewaysRaw = body.enabledGateways;
+      let enabledGateways: string[] = [];
+
+      if (enabledGatewaysRaw) {
+        try {
+          enabledGateways =
+            typeof enabledGatewaysRaw === "string"
+              ? JSON.parse(enabledGatewaysRaw)
+              : enabledGatewaysRaw;
+          if (!Array.isArray(enabledGateways)) enabledGateways = [];
+        } catch {
+          enabledGateways = [];
+        }
+      }
+
       const result = await ProjectServices.createProject(
         {
           projectName,
@@ -810,6 +1005,11 @@ router.post(
           successUrl,
           failUrl,
           cancelUrl,
+          assignedUserEmail,
+          assignedUserName,
+          assignedUserId,
+          packageName,
+          enabledGateways,
         } as any,
         new Types.ObjectId(req.session.admin!.userId),
       );
@@ -823,12 +1023,17 @@ router.post(
         clientKey: result.clientKey,
         secretKey: result.secretKey,
       });
-    } catch {
+    } catch (err) {
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : "Failed to create project. Please check your inputs.";
       res.render("pages/project-create", {
         title: "Create Project",
         admin: req.session.admin,
-        error: "Failed to create project. Please check your inputs.",
+        error: errorMsg,
         formData: req.body,
+        process: process,
       });
     }
   },

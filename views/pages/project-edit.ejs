@@ -643,7 +643,9 @@
           .map(v => (v || '').toString().trim())
           .filter(v => !!v); %>
         <% if (manualPrimaryQrUrl && manualQrUrlsInitial.indexOf(manualPrimaryQrUrl) === -1) { manualQrUrlsInitial.unshift(manualPrimaryQrUrl); } %>
-        <% const showBkash = hasFormData
+        <% const permittedGateways = Array.isArray(project.enabledGateways) ? project.enabledGateways : []; %>
+        <% const canShowGateway = function(key) { return permittedGateways.length > 0 && permittedGateways.indexOf(key) !== -1; }; %>
+        <% const showBkash = canShowGateway('bkash') && (hasFormData
           ? (
               formData.bkashEnabled ||
               formData.bkashAppKey ||
@@ -652,15 +654,15 @@
               formData.bkashPassword ||
               formData.bkashCallbackUrl
             )
-          : (project.gateways && project.gateways.bkash && project.gateways.bkash.enabled); %>
-        <% const showStripe = hasFormData
+          : (project.gateways && project.gateways.bkash && project.gateways.bkash.enabled)); %>
+        <% const showStripe = canShowGateway('stripe') && (hasFormData
           ? (
               formData.stripeEnabled ||
               formData.stripeSecretKey ||
               formData.stripeWebhookSecret
             )
-          : (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled); %>
-        <% const showCrypto = hasFormData
+          : (project.gateways && project.gateways.stripe && project.gateways.stripe.enabled)); %>
+        <% const showCrypto = canShowGateway('crypto') && (hasFormData
           ? (
               formData.cryptoEnabled ||
               formData.nowpaymentsApiUrl ||
@@ -668,16 +670,16 @@
               formData.nowpaymentsPublicKey ||
               formData.nowpaymentsIpnKey
             )
-          : (project.gateways && project.gateways.crypto && project.gateways.crypto.enabled); %>
-        <% const showManual = hasFormData
+          : (project.gateways && project.gateways.crypto && project.gateways.crypto.enabled)); %>
+        <% const showManual = canShowGateway('manual') && (hasFormData
           ? (
               formData.manualEnabled ||
               formData.manualQrImageUrl ||
               (manualQrUrlsInitial && manualQrUrlsInitial.length > 0) ||
               formData.manualInstructions
             )
-          : (project.gateways && project.gateways.manual && project.gateways.manual.enabled); %>
-        <% const showSsl = hasFormData
+          : (project.gateways && project.gateways.manual && project.gateways.manual.enabled)); %>
+        <% const showSsl = canShowGateway('sslcommerz') && (hasFormData
           ? (
               formData.sslcommerzEnabled ||
               formData.sslStoreId ||
@@ -685,7 +687,7 @@
               formData.sslPaymentApi ||
               formData.sslValidationApi
             )
-          : (project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.enabled); %>
+          : (project.gateways && project.gateways.sslcommerz && project.gateways.sslcommerz.enabled)); %>
 
         <div class="cp-grid">
 
@@ -1009,26 +1011,26 @@
                   </div>
                 </div>
 
-                <button type="button" class="add-gw-btn" id="add-gateway-btn">
+                <button type="button" class="add-gw-btn <%= permittedGateways.length ? '' : 'd-none' %>" id="add-gateway-btn">
                   <i class="bi bi-plus-circle" style="font-size:14px;"></i> Add Gateway
                 </button>
 
-                <div class="gw-picker" id="gateway-picker">
+                <div class="gw-picker" id="gateway-picker" style="display: none;">
                   <div class="gw-picker-label">Choose a gateway</div>
                   <div class="gw-picker-options">
-                    <button type="button" class="gw-pick-btn ssl" data-gateway="sslcommerz">
+                    <button type="button" class="gw-pick-btn ssl <%= canShowGateway('sslcommerz') ? '' : 'd-none' %>" data-gateway="sslcommerz">
                       <i class="bi bi-shield-lock"></i> SSLCommerz
                     </button>
-                    <button type="button" class="gw-pick-btn bkash" data-gateway="bkash">
+                    <button type="button" class="gw-pick-btn bkash <%= canShowGateway('bkash') ? '' : 'd-none' %>" data-gateway="bkash">
                       <i class="bi bi-phone"></i> bKash
                     </button>
-                    <button type="button" class="gw-pick-btn stripe" data-gateway="stripe">
+                    <button type="button" class="gw-pick-btn stripe <%= canShowGateway('stripe') ? '' : 'd-none' %>" data-gateway="stripe">
                       <i class="bi bi-credit-card"></i> Stripe
                     </button>
-                    <button type="button" class="gw-pick-btn crypto" data-gateway="crypto">
+                    <button type="button" class="gw-pick-btn crypto <%= canShowGateway('crypto') ? '' : 'd-none' %>" data-gateway="crypto">
                       <i class="bi bi-currency-bitcoin"></i> Crypto
                     </button>
-                    <button type="button" class="gw-pick-btn" style="border-color:#86efac; color:#166534;" data-gateway="manual">
+                    <button type="button" class="gw-pick-btn <%= canShowGateway('manual') ? '' : 'd-none' %>" style="border-color:#86efac; color:#166534;" data-gateway="manual">
                       <i class="bi bi-person-check"></i> Manual
                     </button>
                   </div>
@@ -1201,20 +1203,42 @@
     body.style.display = body.style.display === 'none' ? '' : 'none';
   }
 
+  var permittedGateways = <%- JSON.stringify(permittedGateways || []) %>;
+
   function updateGatewayPicker() {
     var names = ['sslcommerz', 'bkash', 'stripe', 'crypto', 'manual'];
-    var allVisible = names.every(function(n) {
+    var permitted = Array.isArray(permittedGateways) ? permittedGateways : [];
+    var addBtn = document.getElementById('add-gateway-btn');
+    var picker = document.getElementById('gateway-picker');
+
+    if (!permitted.length) {
+      names.forEach(function(n) {
+        var btn = document.querySelector('[data-gateway="' + n + '"]');
+        if (btn) btn.classList.add('d-none');
+      });
+      if (addBtn) addBtn.classList.add('d-none');
+      if (picker) picker.style.display = 'none';
+      return;
+    }
+
+    var allVisible = permitted.every(function(n) {
       return isVisible(document.getElementById('gateway-' + n));
     });
 
-    names.forEach(function(n) {
+    permitted.forEach(function(n) {
       var btn = document.querySelector('[data-gateway="' + n + '"]');
       var wrap = document.getElementById('gateway-' + n);
       if (btn) btn.classList.toggle('d-none', isVisible(wrap));
     });
 
-    var addBtn = document.getElementById('add-gateway-btn');
+    names.forEach(function(n) {
+      if (permitted.indexOf(n) !== -1) return;
+      var btn = document.querySelector('[data-gateway="' + n + '"]');
+      if (btn) btn.classList.add('d-none');
+    });
+
     if (addBtn) addBtn.classList.toggle('d-none', allVisible);
+    if (picker) picker.style.display = allVisible ? 'none' : 'block';
   }
 
   function addGateway(name) {

@@ -670,6 +670,115 @@
     line-height: 1;
     padding: 2px 6px;
   }
+
+  /* User Selection Section */
+  .user-selection-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+
+  .user-selection-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .user-selection-body {
+    padding: 1.5rem;
+  }
+
+  .user-select-group {
+    margin-bottom: 1.1rem;
+  }
+
+  .user-details-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 0.5rem;
+  }
+
+  .user-details-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .user-details-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .user-detail-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .user-detail-value {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .package-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: var(--brand-light);
+    color: var(--brand);
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .gateway-permissions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .gateway-badge-small {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: #f1f5f9;
+    color: #0f172a;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .gateway-badge-small.enabled {
+    background: var(--success-light);
+    color: var(--success);
+  }
+
+  .loading-spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(37,99,235,.2);
+    border-top-color: var(--brand);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
 </style>
 
 <div class="cp-page">
@@ -744,6 +853,71 @@
           <!-- ── Main column ── -->
           <div>
 
+            <!-- User Selection -->
+            <div class="user-selection-card">
+              <div class="user-selection-header">
+                <div class="cp-card-icon blue"><i class="bi bi-person-badge"></i></div>
+                <div>
+                  <div class="cp-card-title">Select User</div>
+                  <div class="cp-card-subtitle">Assign this project to a licensed user</div>
+                </div>
+              </div>
+              <div class="user-selection-body">
+                <div class="user-select-group" style="position: relative;">
+                  <label class="form-label" for="assignedUserEmail">User Email <span class="req">*</span></label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    id="assignedUserEmail" 
+                    name="userSearchInput"
+                    placeholder="Type to search or select from list..." 
+                    autocomplete="off"
+                    style="width: 100%;">
+                  <div id="userListDropdown" style="display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); max-height: 200px; overflow-y: auto; z-index: 100;">
+                    <div id="userListItems"></div>
+                  </div>
+                </div>
+
+                <!-- Hidden inputs for form submission -->
+                <input type="hidden" id="assignedUserIdInput" name="assignedUserId">
+                <input type="hidden" id="assignedUserNameInput" name="assignedUserName">
+                <input type="hidden" id="packageNameInput" name="packageName">
+                <input type="hidden" id="enabledGatewaysInput" name="enabledGateways">
+
+                <!-- Selected user details -->
+                <div id="selectedUserDetails" style="display: none;">
+                  <div class="user-details-box">
+                    <div class="user-details-row">
+                      <div>
+                        <div class="user-detail-label">Name</div>
+                        <div class="user-detail-value" id="detailUserName">-</div>
+                      </div>
+                      <div>
+                        <div class="user-detail-label">Email</div>
+                        <div class="user-detail-value" id="detailUserEmail">-</div>
+                      </div>
+                    </div>
+                    <div class="user-details-row">
+                      <div>
+                        <div class="user-detail-label">License Status</div>
+                        <div class="user-detail-value" id="detailLicenseStatus">-</div>
+                      </div>
+                      <div>
+                        <div class="user-detail-label">Package</div>
+                        <div id="detailPackageName">-</div>
+                      </div>
+                    </div>
+                    <div class="user-details-row">
+                      <div style="flex: 1;">
+                        <div class="user-detail-label">Available Gateways</div>
+                        <div class="gateway-permissions" id="detailPermissions"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- Project info -->
             <div class="cp-card" style="margin-bottom:1rem;">
               <div class="cp-card-header">
@@ -773,6 +947,10 @@
                 </div>
               </div>
               <div class="cp-card-body">
+                <div id="gatewayInfoBox" style="display:none; padding: 12px 14px; background: #e0f2fe; border: 1px solid #0284c7; border-radius: 8px; margin-bottom: 16px; font-size: 13px; color: #0c4a6e;">
+                  <i class="bi bi-info-circle" style="margin-right: 6px;"></i>
+                  Only gateways permitted by the user's license are shown. Select which ones to enable for this project.
+                </div>
 
                 <!-- SSLCommerz -->
                 <div id="gateway-sslcommerz" class="gateway-wrap ssl <%= showSsl ? '' : 'd-none' %>">
@@ -1075,19 +1253,19 @@
                 <div class="gw-picker" id="gateway-picker">
                   <div class="gw-picker-label">Choose a gateway</div>
                   <div class="gw-picker-options">
-                    <button type="button" class="gw-pick-btn ssl" data-gateway="sslcommerz">
+                    <button type="button" class="gw-pick-btn ssl d-none" data-gateway="sslcommerz">
                       <i class="bi bi-shield-lock"></i> SSLCommerz
                     </button>
-                    <button type="button" class="gw-pick-btn bkash" data-gateway="bkash">
+                    <button type="button" class="gw-pick-btn bkash d-none" data-gateway="bkash">
                       <i class="bi bi-phone"></i> bKash
                     </button>
-                    <button type="button" class="gw-pick-btn stripe" data-gateway="stripe">
+                    <button type="button" class="gw-pick-btn stripe d-none" data-gateway="stripe">
                       <i class="bi bi-credit-card"></i> Stripe
                     </button>
-                    <button type="button" class="gw-pick-btn crypto" data-gateway="crypto">
+                    <button type="button" class="gw-pick-btn crypto d-none" data-gateway="crypto">
                       <i class="bi bi-currency-bitcoin"></i> Crypto
                     </button>
-                    <button type="button" class="gw-pick-btn" style="border-color:#86efac; color:#166534;" data-gateway="manual">
+                    <button type="button" class="gw-pick-btn d-none" style="border-color:#86efac; color:#166534;" data-gateway="manual">
                       <i class="bi bi-person-check"></i> Manual
                     </button>
                   </div>
@@ -1263,18 +1441,38 @@
 
   function updateGatewayPicker() {
     var names = ['sslcommerz', 'bkash', 'stripe', 'crypto', 'manual'];
-    var allVisible = names.every(function(n) {
+    var permitted = Array.isArray(window.enabledGatewayKeys) ? window.enabledGatewayKeys : [];
+    var addBtn = document.getElementById('add-gateway-btn');
+    var picker = document.getElementById('gateway-picker');
+
+    if (!permitted.length) {
+      names.forEach(function(n) {
+        var btn = document.querySelector('[data-gateway="' + n + '"]');
+        if (btn) btn.classList.add('d-none');
+      });
+      if (addBtn) addBtn.classList.add('d-none');
+      if (picker) picker.style.display = 'none';
+      return;
+    }
+
+    var allVisible = permitted.every(function(n) {
       return isVisible(document.getElementById('gateway-' + n));
     });
 
-    names.forEach(function(n) {
+    permitted.forEach(function(n) {
       var btn = document.querySelector('[data-gateway="' + n + '"]');
       var wrap = document.getElementById('gateway-' + n);
       if (btn) btn.classList.toggle('d-none', isVisible(wrap));
     });
 
-    var addBtn = document.getElementById('add-gateway-btn');
+    names.forEach(function(n) {
+      if (permitted.indexOf(n) !== -1) return;
+      var btn = document.querySelector('[data-gateway="' + n + '"]');
+      if (btn) btn.classList.add('d-none');
+    });
+
     if (addBtn) addBtn.classList.toggle('d-none', allVisible);
+    if (picker) picker.style.display = allVisible ? 'none' : 'block';
   }
 
   function addGateway(name) {
@@ -1524,6 +1722,20 @@
     form.addEventListener('submit', function(e) {
       clearAllFieldErrors();
       var errors = [];
+
+      // Log selected gateways
+      console.log('=== Form Submission ===');
+      var selectedGateways = [];
+      ['sslcommerz', 'bkash', 'stripe', 'crypto', 'manual'].forEach(function(gw) {
+        var checkbox = document.getElementById(gw + 'Enabled');
+        if (checkbox && checkbox.checked) {
+          selectedGateways.push(gw);
+        }
+      });
+      console.log('Selected Gateways:', selectedGateways);
+      console.log('Permitted Gateways:', window.enabledGatewayKeys || []);
+      console.log('');
+
       var projectName = document.getElementById('projectName');
       if (!projectName || !projectName.value.trim()) {
         setFieldError('projectName', 'Project name is required');
@@ -1576,7 +1788,298 @@
       }
     });
   }
+
+  // Hide all gateway sections & buttons by default until user is selected
+  document.addEventListener('DOMContentLoaded', function() {
+    console.log('🔧 Initializing: Hiding all gateways on page load...');
+    ['sslcommerz', 'bkash', 'stripe', 'crypto', 'manual'].forEach(function(gw) {
+      // Hide gateway configuration section
+      var wrap = document.getElementById('gateway-' + gw);
+      if (wrap) wrap.classList.add('d-none');
+
+      // Hide gateway picker button
+      var btn = document.querySelector('[data-gateway="' + gw + '"]');
+      if (btn) btn.classList.add('d-none');
+    });
+    console.log('✓ All gateways hidden until user selection');
+  });
+
+  // ─── User Selection Functionality ─────────────────────────────────────
+  var AUTH_ENGINE_BASE = '<%= process.env.AUTH_ENGINE_BASE || "http://localhost:3000" %>';
+  var AUTH_ENGINE_API_KEY = '<%= process.env.AUTH_ENGINE_API_KEY || "" %>';
+  var LICENSE_PROJECT_ID = '<%= process.env.LICENSE_PROJECT_ID || "" %>';
+
+  // Console log environment variables
+  console.log('=== License System Configuration ===');
+  console.log('AUTH_ENGINE_BASE:', AUTH_ENGINE_BASE);
+  console.log('AUTH_ENGINE_API_KEY:', AUTH_ENGINE_API_KEY ? '✓ Set' : '✗ Missing');
+  console.log('LICENSE_PROJECT_ID:', LICENSE_PROJECT_ID);
+
+  var userSearchInput = document.getElementById('assignedUserEmail');
+  var userListDropdown = document.getElementById('userListDropdown');
+  var userListItems = document.getElementById('userListItems');
+  var selectedUserDetails = document.getElementById('selectedUserDetails');
+  var allUsers = [];  // Store all users for filtering
+
+  function escapeHtml(text) {
+    var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+    return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
+  }
+
+  function showUserList(users) {
+    if (!users || users.length === 0) {
+      userListItems.innerHTML = '<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;">No users found</div>';
+      userListDropdown.style.display = 'block';
+      return;
+    }
+
+    userListItems.innerHTML = users.map(function(email, idx) {
+      return '<div style="padding: 10px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; color: var(--text); transition: background .15s;" class="user-list-item" data-index="' + idx + '" data-email="' + escapeHtml(email) + '" onmouseover="this.style.background=\'var(--bg)\'" onmouseout="this.style.background=\'transparent\'" onclick="selectUser(\'' + escapeHtml(email) + '\')">' + escapeHtml(email) + '</div>';
+    }).join('');
+    userListDropdown.style.display = 'block';
+  }
+
+  function filterUserList(query) {
+    var filtered = allUsers;
+    if (query && query.trim()) {
+      var q = query.toLowerCase();
+      filtered = allUsers.filter(function(email) {
+        return email.toLowerCase().includes(q);
+      });
+    }
+    showUserList(filtered);
+  }
+
+  // Make functions globally accessible for onclick handlers
+  window.filterUserList = filterUserList;
+
+  function loadAllUsers() {
+    if (!AUTH_ENGINE_BASE || !AUTH_ENGINE_API_KEY || !LICENSE_PROJECT_ID) {
+      userListItems.innerHTML = '<div style="padding: 12px; color: #b91c1c; font-size: 12px;">License system configuration is missing. Please check .env variables.</div>';
+      userListDropdown.style.display = 'block';
+      return;
+    }
+
+    var url = AUTH_ENGINE_BASE + '/api/license-access/assigned-emails?projectId=' + encodeURIComponent(LICENSE_PROJECT_ID);
+
+    console.log('📡 Fetching assigned users...');
+    console.log('URL:', url);
+    console.log('Headers:', { 'x-api-key': AUTH_ENGINE_API_KEY });
+
+    fetch(url, {
+      headers: {
+        'x-api-key': AUTH_ENGINE_API_KEY,
+        'Accept': 'application/json'
+      }
+    })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        console.log('✓ API Response (assigned-emails):', data);
+        if (!data || !data.success || !Array.isArray(data.data)) {
+          throw new Error('Invalid response from license system');
+        }
+        allUsers = data.data;
+        console.log('Loaded', allUsers.length, 'users:', allUsers);
+        showUserList(allUsers);
+      })
+      .catch(function(err) {
+        console.error('✗ User load failed:', err);
+        userListItems.innerHTML = '<div style="padding: 12px; color: #b91c1c; font-size: 12px;">Failed to load users: ' + escapeHtml(err.message) + '</div>';
+        userListDropdown.style.display = 'block';
+      });
+  }
+
+  function selectUser(email) {
+    if (!AUTH_ENGINE_BASE || !AUTH_ENGINE_API_KEY || !LICENSE_PROJECT_ID) {
+      alert('License system configuration is missing.');
+      return;
+    }
+
+    var url = AUTH_ENGINE_BASE + '/api/license-access/user-assignment?email=' + encodeURIComponent(email) + '&projectId=' + encodeURIComponent(LICENSE_PROJECT_ID);
+
+    console.log('👤 Fetching user assignment details...');
+    console.log('Email:', email);
+    console.log('URL:', url);
+    console.log('Headers:', { 'x-api-key': AUTH_ENGINE_API_KEY });
+
+    fetch(url, {
+      headers: {
+        'x-api-key': AUTH_ENGINE_API_KEY,
+        'Accept': 'application/json'
+      }
+    })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        console.log('✓ API Response (user-assignment):', data);
+        if (!data || !data.success || !data.data) {
+          throw new Error('Failed to fetch user assignment details');
+        }
+
+        var assignment = data.data;
+        var user = assignment.user || {};
+        var license = assignment.license || {};
+        var pkg = assignment.package || {};
+        var permissions = assignment.permissions || [];
+
+        console.log('User:', user);
+        console.log('License:', license);
+        console.log('Package:', pkg);
+        console.log('Permissions:', permissions);
+
+        // Extract permissions with actionKey='access'
+        var enabledGatewayKeys = permissions
+          .filter(function(p) { return p && p.actionKey === 'access'; })
+          .map(function(p) { return p.resourceKey; });
+
+        console.log('Enabled Gateway Keys:', enabledGatewayKeys);
+
+        // Populate hidden inputs
+        document.getElementById('assignedUserIdInput').value = user.id || '';
+        document.getElementById('assignedUserNameInput').value = (user.firstName || '') + (user.lastName ? ' ' + user.lastName : '');
+        document.getElementById('packageNameInput').value = pkg.name || '';
+        document.getElementById('enabledGatewaysInput').value = JSON.stringify(enabledGatewayKeys);
+
+        // Update display
+        userSearchInput.value = email;
+        document.getElementById('detailUserName').textContent = (user.firstName || '') + (user.lastName ? ' ' + user.lastName : '') || 'N/A';
+        document.getElementById('detailUserEmail').textContent = user.email || 'N/A';
+        document.getElementById('detailLicenseStatus').textContent = (license.status || 'unknown').toUpperCase();
+
+        var packageDisplay = document.getElementById('detailPackageName');
+        packageDisplay.innerHTML = '<span class="package-badge"><i class="bi bi-star-fill"></i> ' + escapeHtml(pkg.name || 'N/A') + '</span>';
+
+        var permissionsDisplay = document.getElementById('detailPermissions');
+        if (enabledGatewayKeys.length > 0) {
+          permissionsDisplay.innerHTML = enabledGatewayKeys.map(function(key) {
+            var displayName = {
+              'sslcommerz': 'SSLCommerz',
+              'bkash': 'bKash',
+              'stripe': 'Stripe',
+              'crypto': 'Crypto',
+              'manual': 'Manual'
+            }[key] || key.charAt(0).toUpperCase() + key.slice(1);
+            return '<span class="gateway-badge-small enabled"><i class="bi bi-check-circle"></i> ' + displayName + '</span>';
+          }).join('');
+        } else {
+          permissionsDisplay.innerHTML = '<span class="gateway-badge-small">No gateways available</span>';
+        }
+
+        // Filter gateway picker to only show permitted gateways
+        updateGatewayPickerForUser(enabledGatewayKeys);
+
+        // Show details and hide dropdown
+        selectedUserDetails.style.display = 'block';
+        userListDropdown.style.display = 'none';
+
+        console.log('=== Form Populated ===');
+        console.log('assignedUserIdInput:', user.id);
+        console.log('assignedUserNameInput:', (user.firstName || '') + (user.lastName ? ' ' + user.lastName : ''));
+        console.log('packageNameInput:', pkg.name);
+        console.log('enabledGatewaysInput:', JSON.stringify(enabledGatewayKeys));
+      })
+      .catch(function(err) {
+        console.error('✗ User selection failed:', err);
+        alert('Failed to load user assignment details: ' + err.message);
+      });
+  }
+
+  // Make function globally accessible for onclick handlers
+  window.selectUser = selectUser;
+
+  function updateGatewayPickerForUser(enabledGatewayKeys) {
+    // Store globally for logging
+    window.enabledGatewayKeys = enabledGatewayKeys;
+
+    // Show info box
+    var infoBox = document.getElementById('gatewayInfoBox');
+    if (infoBox) infoBox.style.display = 'block';
+
+    console.log('🔴 STEP 1: Hiding all gateways...');
+    
+    // Hide all gateway wraps & picker buttons first
+    ['sslcommerz', 'bkash', 'stripe', 'crypto', 'manual'].forEach(function(gw) {
+      // Hide gateway configuration section
+      var wrap = document.getElementById('gateway-' + gw);
+      if (wrap) wrap.classList.add('d-none');
+
+      // Hide gateway picker button - use querySelectorAll to get all matches
+      var btns = document.querySelectorAll('[data-gateway="' + gw + '"]');
+      console.log('  Looking for buttons with data-gateway="' + gw + '": found ' + btns.length);
+      btns.forEach(function(btn) {
+        btn.classList.add('d-none');
+        console.log('    ✓ Hidden: ' + gw);
+      });
+    });
+
+    console.log('🟢 STEP 2: Showing permitted gateways:', enabledGatewayKeys);
+    
+    // Show only permitted gateways & picker buttons
+    enabledGatewayKeys.forEach(function(key) {
+      // Show gateway configuration section
+      var wrap = document.getElementById('gateway-' + key);
+      if (wrap) {
+        wrap.classList.remove('d-none');
+        console.log('  ✓ Showing config section: ' + key);
+      }
+
+      // Show gateway picker button - use querySelectorAll
+      var btns = document.querySelectorAll('[data-gateway="' + key + '"]');
+      console.log('  Looking for buttons with data-gateway="' + key + '": found ' + btns.length);
+      btns.forEach(function(btn) {
+        btn.classList.remove('d-none');
+        console.log('    ✓ Showing button: ' + key);
+      });
+    });
+
+    updateGatewayPicker();
+
+    console.log('✅ STEP 3: Gateway update complete');
+    console.log('📋 Current visible buttons:');
+    document.querySelectorAll('[data-gateway]').forEach(function(btn) {
+      var isHidden = btn.classList.contains('d-none');
+      console.log('  ' + (isHidden ? '✗' : '✓') + ' ' + btn.getAttribute('data-gateway') + ' - ' + (isHidden ? 'HIDDEN' : 'VISIBLE'));
+    });
+  }
+
+  // Event listeners
+  if (userSearchInput) {
+    // Show dropdown on focus
+    userSearchInput.addEventListener('focus', function() {
+      userListDropdown.style.display = 'block';
+    });
+
+    // Filter list as user types (real-time)
+    userSearchInput.addEventListener('input', function() {
+      var query = this.value;
+      filterUserList(query);
+    });
+
+    // Allow Enter key to work with first item
+    userSearchInput.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var firstItem = userListDropdown.querySelector('.user-list-item');
+        if (firstItem) {
+          selectUser(firstItem.getAttribute('data-email'));
+        }
+      }
+    });
+  }
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', function(e) {
+    if (!userSearchInput || !userListDropdown) return;
+    if (!userSearchInput.contains(e.target) && !userListDropdown.contains(e.target)) {
+      userListDropdown.style.display = 'none';
+    }
+  });
+
+  // Load all users on page load
+  if (userSearchInput) {
+    loadAllUsers();
+  }
 })();
+
 </script>
 
 <%- include('../layouts/footer') %>

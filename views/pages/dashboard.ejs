@@ -13,6 +13,15 @@
     </div>
 
     <div class="p-4">
+      <% if (dashboardMode !== 'full') { %>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body py-5 text-center">
+          <i class="bi bi-info-circle fs-1 text-primary d-block mb-2"></i>
+          <h5 class="fw-bold mb-2">Dashboard Access</h5>
+          <p class="text-muted mb-0"><%= dashboardMessage %></p>
+        </div>
+      </div>
+      <% } else { %>
       <!-- Stats -->
       <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
@@ -150,6 +159,7 @@
           <% } %>
         </div>
       </div>
+      <% } %>
     </div>
   </div>
 </div>
