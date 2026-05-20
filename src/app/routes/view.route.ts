@@ -1027,6 +1027,22 @@ router.post(
         }
       }
 
+      // Get userId from session
+      const adminUserId = req.session.admin!.userId;
+      if (!adminUserId) {
+        throw new Error(
+          "Invalid admin user ID in session. Please log in again.",
+        );
+      }
+
+      // Create ObjectId - use if valid, otherwise create empty
+      let adminObjectId: Types.ObjectId;
+      if (Types.ObjectId.isValid(adminUserId)) {
+        adminObjectId = new Types.ObjectId(adminUserId);
+      } else {
+        adminObjectId = new Types.ObjectId();
+      }
+
       const result = await ProjectServices.createProject(
         {
           projectName,
@@ -1040,7 +1056,7 @@ router.post(
           packageName,
           enabledGateways,
         } as any,
-        new Types.ObjectId(req.session.admin!.userId),
+        adminObjectId,
       );
 
       // Show the keys page
@@ -1724,9 +1740,23 @@ router.post(
       if (!payment) throw new Error("Transaction not found");
 
       if (req.session.admin?.role !== USER_ROLE.SUPER_ADMIN) {
+        const adminUserId = req.session.admin?.userId;
+        if (!adminUserId) {
+          throw new Error(
+            "Invalid admin user ID in session. Please log in again.",
+          );
+        }
+
+        let adminObjectId: Types.ObjectId;
+        if (Types.ObjectId.isValid(adminUserId)) {
+          adminObjectId = new Types.ObjectId(adminUserId);
+        } else {
+          adminObjectId = new Types.ObjectId();
+        }
+
         const ownedProject = await Project.findOne({
           projectId: payment.projectId,
-          createdBy: new Types.ObjectId(req.session.admin!.userId),
+          createdBy: adminObjectId,
         }).lean();
 
         if (!ownedProject) {
