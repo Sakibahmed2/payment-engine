@@ -776,11 +776,39 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
     const isProjectOwner = normalizedUserType === "project_owner";
     const isRegularUser = normalizedUserType === "user";
 
-    // Regular users should only see membership status message in dashboard.
+    // Regular users: fetch detailed user info from auth engine and show it
     if (isRegularUser) {
       const message = hasLicenseProjectAccess
         ? "you are a member of payment engine"
         : "you r not user of payment engine";
+
+      let fetchedUser: any = null;
+      try {
+        const authEngineBase = String(
+          process.env.AUTH_ENGINE_BASE || "",
+        ).trim();
+        if (authEngineBase && req.session.admin?.accessToken) {
+          const endpoint = `${authEngineBase.replace(/\/$/, "")}/api/users/me`;
+          try {
+            const r = await fetch(endpoint, {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${req.session.admin.accessToken}`,
+                Accept: "application/json",
+              },
+            });
+            if (r.ok) {
+              fetchedUser = await r.json().catch(() => null);
+            } else {
+              console.warn("/api/users/me responded with", r.status);
+            }
+          } catch (err) {
+            console.warn("Failed to fetch /api/users/me", err);
+          }
+        }
+      } catch (e) {
+        console.warn("Error preparing /api/users/me fetch", e);
+      }
 
       return res.render("pages/dashboard", {
         title: "Dashboard",
@@ -794,6 +822,7 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
           totalRevenue: 0,
         },
         recentPayments: [],
+        fetchedUser,
       });
     }
 
