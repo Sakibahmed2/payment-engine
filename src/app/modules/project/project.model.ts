@@ -6,8 +6,8 @@ const projectSchema = new Schema<IProject>(
     projectName: { type: String, required: true },
     projectId: { type: String, required: true, unique: true },
 
-    clientKey: { type: String, required: true, unique: true, index: true },
-    secretKey: { type: String, required: true, select: false },
+    clientKey: { type: String, unique: true, sparse: true, index: true },
+    secretKey: { type: String, select: false },
     secretKeyEncrypted: { type: String, select: false },
 
     createdBy: {

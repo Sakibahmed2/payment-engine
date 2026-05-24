@@ -93,6 +93,8 @@
       <div class="alert alert-danger" role="alert"><%= error %></div>
       <% } %>
 
+      <% const projectLinkQuery = canFilterByProject ? `&projectId=${encodeURIComponent(filters.projectId || '')}` : ''; %>
+
       <!-- Filters -->
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
@@ -107,6 +109,7 @@
                 <option value="cancelled" <%= filters.status === 'cancelled' ? 'selected' : '' %>>Cancelled</option>
               </select>
             </div>
+            <% if (canFilterByProject) { %>
             <div class="col-md-3">
               <label class="form-label small fw-semibold">Project</label>
               <select name="projectId" class="form-select form-select-sm">
@@ -118,6 +121,14 @@
                 <% }); %>
               </select>
             </div>
+            <% } else { %>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Project</label>
+              <div class="form-control form-control-sm bg-light text-muted overflow-hidden text-truncate">
+                <%= projects.length ? projects.map(function(proj) { return proj.projectName; }).join(', ') : 'No assigned project' %>
+              </div>
+            </div>
+            <% } %>
             <div class="col-md-2">
               <label class="form-label small fw-semibold">Transaction ID</label>
               <input name="transactionId" value="<%= filters.transactionId || '' %>" class="form-control form-control-sm" />
@@ -244,15 +255,15 @@
           <nav>
             <ul class="pagination pagination-sm justify-content-center mb-0">
               <li class="page-item <%= page <= 1 ? 'disabled' : '' %>">
-                <a class="page-link" href="/payments?page=<%= page - 1 %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>">Prev</a>
+                <a class="page-link" href="/payments?page=<%= page - 1 %>&status=<%= filters.status || '' %><%= projectLinkQuery %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>">Prev</a>
               </li>
               <% for (let i = 1; i <= totalPages; i++) { %>
               <li class="page-item <%= i === page ? 'active' : '' %>">
-                <a class="page-link" href="/payments?page=<%= i %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>"><%= i %></a>
+                <a class="page-link" href="/payments?page=<%= i %>&status=<%= filters.status || '' %><%= projectLinkQuery %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>"><%= i %></a>
               </li>
               <% } %>
               <li class="page-item <%= page >= totalPages ? 'disabled' : '' %>">
-                <a class="page-link" href="/payments?page=<%= page + 1 %>&status=<%= filters.status || '' %>&projectId=<%= filters.projectId || '' %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>">Next</a>
+                <a class="page-link" href="/payments?page=<%= page + 1 %>&status=<%= filters.status || '' %><%= projectLinkQuery %>&transactionId=<%= filters.transactionId || '' %>&customerName=<%= filters.customerName || '' %>&customerPhone=<%= filters.customerPhone || '' %>&startDate=<%= filters.startDate || '' %>&endDate=<%= filters.endDate || '' %>">Next</a>
               </li>
             </ul>
           </nav>

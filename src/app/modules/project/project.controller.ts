@@ -11,8 +11,7 @@ const createProject = catchAsync(async (req: Request, res: Response) => {
   sendResponse(res, {
     statusCode: 201,
     success: true,
-    message:
-      "Project created successfully. Save the secretKey — it will not be shown again.",
+    message: "Project created successfully. Save the projectId for API calls.",
     data: result,
   });
 });

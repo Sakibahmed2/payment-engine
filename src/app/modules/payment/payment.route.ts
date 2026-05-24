@@ -1,23 +1,23 @@
 import { Router } from "express";
-import { projectAuth } from "../../middlewares/project.auth.middleware";
+import { licenseAuth } from "../../middlewares/license.auth.middleware";
 import { validateRequest } from "../../middlewares/validate.request";
 import { PaymentController } from "./payment.controller";
 import { createPaymentZodSchema } from "./payment.validation";
 
 const router = Router();
 
-// ─── Client-facing (API key auth) ───────────────────────────────────
+// ─── Client-facing (license auth) ───────────────────────────────────
 router.post(
   "/create",
-  projectAuth,
+  licenseAuth,
   validateRequest(createPaymentZodSchema),
   PaymentController.createPayment,
 );
 
-router.get("/list", projectAuth, PaymentController.getPayments);
+router.get("/list", licenseAuth, PaymentController.getPayments);
 router.get(
   "/status/:transactionId",
-  projectAuth,
+  licenseAuth,
   PaymentController.getPaymentStatus,
 );
 

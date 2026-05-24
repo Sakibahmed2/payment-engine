@@ -7,7 +7,6 @@ import { GatewayFactory } from "../modules/gateway/gateway.factory";
 import { sessionAuth } from "../middlewares/session.auth.middleware";
 import { ProjectServices } from "../modules/project/project.service";
 import { PaymentService } from "../modules/payment/payment.service";
-import { decryptProjectSecret } from "../utils/secretVault";
 import { GatewayName } from "../modules/transaction/transaction.interface";
 import {
   GATEWAY_NAMES,
@@ -196,6 +195,32 @@ const getProjectScopeFilter = (req: Request): Record<string, any> => {
 
   return {
     createdBy: new Types.ObjectId(actor.userId),
+  };
+};
+
+const getPaymentsScope = async (req: Request) => {
+  const sessionAdmin = req.session.admin;
+  const normalizedRole = String(sessionAdmin?.role || "").toLowerCase();
+  const isSuperAdmin = normalizedRole === USER_ROLE.SUPER_ADMIN;
+  const canFilterByProject = isSuperAdmin || normalizedRole === USER_ROLE.ADMIN;
+
+  const projects = canFilterByProject
+    ? await Project.find(isSuperAdmin ? {} : getProjectScopeFilter(req))
+        .select("projectId projectName")
+        .lean()
+    : await Project.find({ assignedUserId: String(sessionAdmin?.userId || "") })
+        .select("projectId projectName")
+        .lean();
+
+  const projectIds = projects
+    .map((project) => String(project.projectId || "").trim())
+    .filter((projectId) => projectId.length > 0);
+
+  return {
+    canFilterByProject,
+    isSuperAdmin,
+    projects,
+    projectIds,
   };
 };
 
@@ -748,7 +773,7 @@ router.get("/logout", (req: Request, res: Response) => {
 });
 
 router.use(
-  ["/projects", "/payments", "/gateway-test"],
+  ["/projects", "/gateway-test"],
   sessionAuth,
   requireSidebarRestrictedAccess,
 );
@@ -883,7 +908,7 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
 router.get("/projects", sessionAuth, async (req: Request, res: Response) => {
   try {
     const projects = await Project.find(getProjectScopeFilter(req))
-      .select("-secretKey")
+      .select("-secretKey -secretKeyEncrypted -clientKey")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -1065,8 +1090,6 @@ router.post(
         admin: req.session.admin,
         projectName: result.projectName,
         projectId: result.projectId,
-        clientKey: result.clientKey,
-        secretKey: result.secretKey,
       });
     } catch (err) {
       const errorMsg =
@@ -1408,7 +1431,9 @@ router.get(
         _id: req.params.id,
         ...getProjectScopeFilter(req),
       })
-        .select("-secretKey +secretKeyEncrypted +gateways.stripe.webhookSecret")
+        .select(
+          "-secretKey -secretKeyEncrypted -clientKey +gateways.stripe.webhookSecret",
+        )
         .lean();
 
       if (!project) {
@@ -1440,13 +1465,6 @@ router.get(
         !!project?.gateways?.stripe?.webhookSecret ||
         !!process.env.STRIPE_WEBHOOK_SECRET;
 
-      const projectSecretKey = project?.secretKeyEncrypted
-        ? decryptProjectSecret(project.secretKeyEncrypted)
-        : null;
-
-      // Never expose encrypted blob to templates
-      delete (project as any).secretKeyEncrypted;
-
       // Never expose webhook secret value to templates
       if (project?.gateways?.stripe) {
         delete (project.gateways.stripe as any).webhookSecret;
@@ -1459,7 +1477,6 @@ router.get(
         payments,
         stats,
         stripeWebhookConfigured,
-        projectSecretKey,
       });
     } catch {
       res.render("pages/error", {
@@ -1662,17 +1679,20 @@ router.post(
 
 router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
   try {
-    const scopedProjects = await Project.find(getProjectScopeFilter(req))
-      .select("projectId projectName")
-      .lean();
-    const scopedProjectIds = scopedProjects.map((project) => project.projectId);
-    const requestedProjectId = String(req.query.projectId || "").trim();
-    const isSuperAdmin = req.session.admin?.role === USER_ROLE.SUPER_ADMIN;
+    const {
+      canFilterByProject,
+      isSuperAdmin,
+      projects: scopedProjects,
+      projectIds,
+    } = await getPaymentsScope(req);
+    const requestedProjectId = canFilterByProject
+      ? String(req.query.projectId || "").trim()
+      : "";
 
     if (
       requestedProjectId &&
       !isSuperAdmin &&
-      !scopedProjectIds.includes(requestedProjectId)
+      !projectIds.includes(requestedProjectId)
     ) {
       return res.status(403).render("pages/error", {
         title: "Forbidden",
@@ -1684,19 +1704,22 @@ router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
     }
 
     const safeProjectId =
+      !canFilterByProject ||
       !requestedProjectId ||
       isSuperAdmin ||
-      scopedProjectIds.includes(requestedProjectId)
+      projectIds.includes(requestedProjectId)
         ? requestedProjectId || undefined
         : "__none__";
 
-    const [result, projects] = await Promise.all([
+    const paymentProjectIds = isSuperAdmin ? undefined : projectIds;
+
+    const [result, paymentsProjects] = await Promise.all([
       PaymentService.getPaymentsWithFilters({
         page: req.query.page ? parseInt(req.query.page as string, 10) : 1,
         limit: req.query.limit ? parseInt(req.query.limit as string, 10) : 20,
         status: req.query.status as string | undefined,
         projectId: safeProjectId,
-        projectIds: isSuperAdmin ? undefined : scopedProjectIds,
+        projectIds: paymentProjectIds,
         customerName: req.query.customerName as string | undefined,
         customerPhone: req.query.customerPhone as string | undefined,
         transactionId: req.query.transactionId as string | undefined,
@@ -1710,7 +1733,8 @@ router.get("/payments", sessionAuth, async (req: Request, res: Response) => {
       title: "Payments",
       admin: req.session.admin,
       payments: result.payments,
-      projects,
+      projects: paymentsProjects,
+      canFilterByProject,
       total: result.total,
       page: result.page,
       totalPages: result.totalPages,

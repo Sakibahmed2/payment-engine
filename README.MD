@@ -1,6 +1,6 @@
 # Payment Engine
 
-A multi-project SSLCommerz payment gateway engine with API key authentication, built with **TypeScript**, **Express**, and **MongoDB**.
+A multi-project SSLCommerz payment gateway engine with license verification authentication, built with **TypeScript**, **Express**, and **MongoDB**.
 
 ---
 
@@ -31,7 +31,7 @@ A multi-project SSLCommerz payment gateway engine with API key authentication, b
 ```
 Client App
     │
-    │  x-client-key / x-secret-key (headers)
+    │  x-access-token / x-client-secret (headers)
     ▼
 Payment Engine  ──────────────────▶  SSLCommerz Gateway
     │                                        │
@@ -48,16 +48,16 @@ MongoDB (transactions, projects, admin)
 
 ## Tech Stack
 
-| Layer         | Technology            |
-| ------------- | --------------------- |
-| Runtime       | Node.js + TypeScript  |
-| Framework     | Express v5            |
-| Database      | MongoDB + Mongoose    |
-| Auth (Admin)  | JWT (HS256)           |
-| Auth (Client) | API Key pair (hashed) |
-| Validation    | Zod v4                |
-| Password      | bcryptjs (12 rounds)  |
-| Keys          | crypto.randomBytes    |
+| Layer         | Technology           |
+| ------------- | -------------------- |
+| Runtime       | Node.js + TypeScript |
+| Framework     | Express v5           |
+| Database      | MongoDB + Mongoose   |
+| Auth (Admin)  | JWT (HS256)          |
+| Auth (Client) | License verification |
+| Validation    | Zod v4               |
+| Password      | bcryptjs (12 rounds) |
+| Keys          | crypto.randomBytes   |
 
 ---
 
@@ -72,7 +72,7 @@ src/
 ├── interfaces/                 # TypeScript type definitions
 ├── middlewares/
 │   ├── auth.middleware.ts      # JWT admin auth
-│   ├── project.auth.middleware.ts  # API key auth
+│   ├── license.auth.middleware.ts  # License auth
 │   ├── globalErrorHandler.ts
 │   └── validate.request.ts
 ├── models/                     # Mongoose schemas
@@ -151,6 +151,13 @@ JWT_EXPIRES_IN=7d
 ADMIN_NAME=Admin User
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=ChangeMe@2024
+
+# Auth engine / license verification
+AUTH_ENGINE_BASE=http://localhost:3000
+
+# Optional: values to use in Postman or client environments
+AUTH_ENGINE_ACCESS_TOKEN=your_access_token
+AUTH_ENGINE_CLIENT_SECRETE=your_client_secret
 ```
 
 > **Important:** `SERVER_URL` must be publicly reachable by SSLCommerz when testing callbacks.
@@ -213,7 +220,7 @@ Obtain a JWT token to manage projects.
 
 ### Step 2 — Create a Project
 
-Register a client application and generate its API keys.
+Create a project and get its project ID.
 
 | Field  | Value                                   |
 | ------ | --------------------------------------- |
@@ -245,17 +252,13 @@ Register a client application and generate its API keys.
 {
   "success": true,
   "statusCode": 201,
-  "message": "Project created successfully. Save the secretKey — it will not be shown again.",
+  "message": "Project created successfully.",
   "data": {
     "projectName": "Demo Shop",
-    "projectId": "proj_2c1a5f45a3073b6858cc8a67",
-    "clientKey": "ck_a3f2b78c1d4e5f6a7b8c9d0e",
-    "secretKey": "sk_4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c..."
+    "projectId": "proj_2c1a5f45a3073b6858cc8a67"
   }
 }
 ```
-
-> ⚠️ **The `secretKey` is shown ONLY once.** Copy and save it immediately.
 
 ---
 
@@ -288,7 +291,6 @@ View all projects created by the logged-in admin.
       "_id": "...",
       "projectName": "Demo Shop",
       "projectId": "proj_2c1a5f45a3073b6858cc8a67",
-      "clientKey": "ck_a3f2b78c1d4e5f6a7b8c9d0e",
       "isActive": true,
       "sslStoreId": "testbox",
       "sslPaymentApi": "https://sandbox.sslcommerz.com/...",
@@ -302,27 +304,39 @@ View all projects created by the logged-in admin.
 }
 ```
 
-> Note: `secretKey` and `sslStorePass` are **never returned** in list responses.
+> Note: `sslStorePass` is **never returned** in list responses.
 
 ---
 
 ### Step 4 — Initiate a Payment
 
-Called by a **client application** using its API keys to start a payment.
+Called by a **client application** using license verification headers to start a payment.
 
-| Field  | Value                                |
-| ------ | ------------------------------------ |
-| Method | `POST`                               |
-| URL    | `{{BASE_URL}}/api/v1/payment/create` |
-| Auth   | API Key headers (see below)          |
+| Field  | Value                                    |
+| ------ | ---------------------------------------- |
+| Method | `POST`                                   |
+| URL    | `{{BASE_URL}}/api/v1/payment/create`     |
+| Auth   | License verification headers (see below) |
 
 **Required Headers:**
 
-| Header         | Value              |
-| -------------- | ------------------ |
-| `x-client-key` | `{{CLIENT_KEY}}`   |
-| `x-secret-key` | `{{SECRET_KEY}}`   |
-| `Content-Type` | `application/json` |
+| Header            | Value               |
+| ----------------- | ------------------- |
+| `x-access-token`  | `{{ACCESS_TOKEN}}`  |
+| `x-client-secret` | `{{CLIENT_SECRET}}` |
+| `Content-Type`    | `application/json`  |
+
+If you have multiple projects, also send `x-project-id` to select which project to charge.
+
+**Project selection rules:**
+
+The payment engine resolves the project in this order:
+
+1. `x-project-id` header (highest priority)
+2. `projectId` or `projects` data returned by the license verification response
+3. A single project matched by `assignedUserId` or `assignedUserEmail`
+
+If multiple projects match, the API returns `400` and asks for `x-project-id`. If no project matches, it returns `404` and asks you to link the license to a project.
 
 **Request Body:**
 
@@ -438,7 +452,7 @@ Body (x-www-form-urlencoded):
 
 ### Step 7 — Query Payments
 
-Both endpoints require the API key headers (`x-client-key`, `x-secret-key`).
+Both endpoints require the license headers (`x-access-token`, `x-client-secret`).
 
 #### List all payments for a project
 
@@ -505,12 +519,13 @@ Both endpoints require the API key headers (`x-client-key`, `x-secret-key`).
 
 Create a Postman Environment called **"Payment Engine"** with these variables:
 
-| Variable      | Initial Value           | Description                        |
-| ------------- | ----------------------- | ---------------------------------- |
-| `BASE_URL`    | `http://localhost:5000` | Server base URL                    |
-| `ADMIN_TOKEN` | _(empty)_               | Auto-filled after admin login      |
-| `CLIENT_KEY`  | _(empty)_               | Auto-filled after project creation |
-| `SECRET_KEY`  | _(empty)_               | Auto-filled after project creation |
+| Variable        | Initial Value           | Description                   |
+| --------------- | ----------------------- | ----------------------------- |
+| `BASE_URL`      | `http://localhost:5000` | Server base URL               |
+| `ADMIN_TOKEN`   | _(empty)_               | Auto-filled after admin login |
+| `ACCESS_TOKEN`  | _(empty)_               | License access token          |
+| `CLIENT_SECRET` | _(empty)_               | License client secret         |
+| `PROJECT_ID`    | _(empty)_               | Optional project selector     |
 
 ---
 
@@ -520,11 +535,11 @@ Create a Postman Environment called **"Payment Engine"** with these variables:
 [Client App]
     │
     │  POST /api/v1/payment/create
-    │  Headers: x-client-key, x-secret-key
+    │  Headers: x-access-token, x-client-secret
     │  Body: amount, customerName, customerEmail, customerPhone
     ▼
 [Payment Engine]
-    │  ① Validates API keys against DB (timing-safe comparison)
+  │  ① Verifies license via auth engine and resolves project
     │  ② Calls SSLCommerz initiation API
     │  ③ Stores transaction (status: pending)
     │  ④ Returns { transactionId, gatewayUrl }
