@@ -186,38 +186,6 @@
               })();
             </script>
 
-        <div class="col-md-6">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-bottom">
-              <h6 class="mb-0 fw-bold"><i class="bi bi-key me-1"></i> API Keys</h6>
-            </div>
-            <div class="card-body">
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-muted">Client Key</label>
-                <div class="input-group">
-                  <input type="text" class="form-control font-monospace small" value="<%= project.clientKey %>" readonly id="ck-field">
-                  <button class="btn btn-outline-primary btn-sm" onclick="copyField('ck-field')"><i class="bi bi-clipboard"></i></button>
-                </div>
-              </div>
-              <div>
-                <label class="form-label small fw-semibold text-muted">Secret Key</label>
-                <% if (typeof projectSecretKey !== 'undefined' && projectSecretKey) { %>
-                  <div class="input-group">
-                    <input type="password" class="form-control font-monospace small" value="<%= projectSecretKey %>" readonly id="secret-field">
-                    <button class="btn btn-outline-primary btn-sm" onclick="copyField('secret-field')" type="button"><i class="bi bi-clipboard"></i></button>
-                    <button class="btn btn-outline-secondary btn-sm" onclick="toggleSecretVisibility('secret-field', this)" type="button"><i class="bi bi-eye"></i></button>
-                  </div>
-                  <small class="text-muted">Only admins can view this secret. Keep it safe.</small>
-                <% } else { %>
-                  <div class="input-group">
-                    <input type="text" class="form-control font-monospace small bg-light" value="Not available" readonly disabled>
-                  </div>
-                  <small class="text-muted">This project was created before secret encryption was enabled.</small>
-                <% } %>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
       <!-- Gateways + URLs -->

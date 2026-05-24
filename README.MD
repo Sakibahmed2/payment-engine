@@ -220,7 +220,7 @@ Obtain a JWT token to manage projects.
 
 ### Step 2 — Create a Project
 
-Register a client application and generate its API keys.
+Create a project and get its project ID.
 
 | Field  | Value                                   |
 | ------ | --------------------------------------- |
@@ -252,17 +252,13 @@ Register a client application and generate its API keys.
 {
   "success": true,
   "statusCode": 201,
-  "message": "Project created successfully. Save the secretKey — it will not be shown again.",
+  "message": "Project created successfully.",
   "data": {
     "projectName": "Demo Shop",
-    "projectId": "proj_2c1a5f45a3073b6858cc8a67",
-    "clientKey": "ck_a3f2b78c1d4e5f6a7b8c9d0e",
-    "secretKey": "sk_4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c..."
+    "projectId": "proj_2c1a5f45a3073b6858cc8a67"
   }
 }
 ```
-
-> ⚠️ **The `secretKey` is shown ONLY once.** Copy and save it immediately.
 
 ---
 
@@ -295,7 +291,6 @@ View all projects created by the logged-in admin.
       "_id": "...",
       "projectName": "Demo Shop",
       "projectId": "proj_2c1a5f45a3073b6858cc8a67",
-      "clientKey": "ck_a3f2b78c1d4e5f6a7b8c9d0e",
       "isActive": true,
       "sslStoreId": "testbox",
       "sslPaymentApi": "https://sandbox.sslcommerz.com/...",
@@ -309,7 +304,7 @@ View all projects created by the logged-in admin.
 }
 ```
 
-> Note: `secretKey` and `sslStorePass` are **never returned** in list responses.
+> Note: `sslStorePass` is **never returned** in list responses.
 
 ---
 

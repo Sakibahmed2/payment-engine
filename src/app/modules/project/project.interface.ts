@@ -55,8 +55,8 @@ export interface IProject {
   projectName: string;
   projectId: string;
 
-  clientKey: string;
-  secretKey: string; // stored as bcrypt hash
+  clientKey?: string;
+  secretKey?: string; // stored as bcrypt hash
   secretKeyEncrypted?: string; // stored as encrypted raw secret (admin UI only)
 
   createdBy: Types.ObjectId;

@@ -4,13 +4,7 @@ import { IProject } from "./project.interface";
 import { Project } from "./project.model";
 import { USER_ROLE } from "../user/user.interface";
 
-import {
-  generateClientKey,
-  generateProjectId,
-  generateSecretKey,
-  hashSecretKey,
-} from "../../utils/generateKeys";
-import { encryptProjectSecret } from "../../utils/secretVault";
+import { generateProjectId } from "../../utils/generateKeys";
 
 const createProject = async (
   payload: Partial<IProject>,
@@ -24,8 +18,6 @@ const createProject = async (
     throw new AppError(409, "Project with the same name already exists");
   }
 
-  const clientKey = generateClientKey();
-  const rawSecretKey = generateSecretKey();
   const projectId = generateProjectId();
 
   // Backward compatibility: accept legacy SSLCommerz fields and map into gateways
@@ -58,14 +50,9 @@ const createProject = async (
     };
   }
 
-  const encrypted = encryptProjectSecret(rawSecretKey);
-
   const project = await Project.create({
     ...payload,
     gateways,
-    clientKey,
-    secretKey: hashSecretKey(rawSecretKey),
-    secretKeyEncrypted: encrypted ?? undefined,
     projectId,
     createdBy: adminId,
     assignedUserEmail: (payload as any).assignedUserEmail,
@@ -75,12 +62,9 @@ const createProject = async (
     enabledGateways: (payload as any).enabledGateways,
   });
 
-  // Return raw secretKey ONLY on creation (it's hashed in DB)
   return {
     projectName: project.projectName,
     projectId: project.projectId,
-    clientKey: project.clientKey,
-    secretKey: rawSecretKey,
   };
 };
 
@@ -105,6 +89,7 @@ const getAllProjects = async (
 
   const projects = await Project.find(filter).select(
     [
+      "-clientKey",
       "-secretKey",
       "-gateways.sslcommerz.storePass",
       "-gateways.bkash.appSecret",

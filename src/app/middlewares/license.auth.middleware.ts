@@ -3,6 +3,7 @@ import AppError from "../ErrorHalper/AppError";
 import { Project } from "../modules/project/project.model";
 
 type LicenseVerifyPayload = {
+  success?: boolean;
   verified?: boolean;
   limit?: number | null;
   totalUsed?: number;
@@ -59,12 +60,13 @@ export const licenseAuth = async (
   try {
     const accessToken = getHeaderValue(req.headers["x-access-token"]);
     const clientSecret = getHeaderValue(req.headers["x-client-secret"]);
+    const paymentMethod = getHeaderValue(req.headers["x-payment-method"]);
     const requestedProjectId = getHeaderValue(req.headers["x-project-id"]);
 
-    if (!accessToken || !clientSecret) {
+    if (!accessToken || !clientSecret || !paymentMethod) {
       throw new AppError(
         401,
-        "x-access-token and x-client-secret are required",
+        "x-access-token, x-client-secret, and x-payment-method are required",
       );
     }
 
@@ -74,12 +76,13 @@ export const licenseAuth = async (
     }
 
     const response = await fetch(
-      `${authEngineBase}/api/license-access/verify`,
+      `${authEngineBase}/api/license-access/verify/payment`,
       {
         method: "GET",
         headers: {
           "x-access-token": accessToken,
           "x-client-secret": clientSecret,
+          "x-payment-method": paymentMethod,
           Accept: "application/json",
         },
       },
@@ -115,8 +118,19 @@ export const licenseAuth = async (
       throw new AppError(401, "License verification failed");
     }
 
-    if (license.verified === false || (payload as any)?.success === false) {
-      const message = getFirstString(license.message, license.detail);
+    const success = (payload as any)?.success;
+    const verified =
+      typeof license.verified === "boolean"
+        ? license.verified
+        : (payload as any)?.verified;
+
+    if (success !== true || verified !== true) {
+      const message = getFirstString(
+        license.message,
+        license.detail,
+        (payload as any)?.message,
+        (payload as any)?.detail,
+      );
       throw new AppError(401, message || "License verification failed");
     }
 

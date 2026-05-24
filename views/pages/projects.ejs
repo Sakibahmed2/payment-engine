@@ -38,7 +38,6 @@
                 <tr>
                   <th>Project Name</th>
                   <th>Project ID</th>
-                  <th>Client Key</th>
                   <th>Status</th>
                   <th>Created</th>
                   <th class="text-end">Actions</th>
@@ -49,7 +48,6 @@
                 <tr>
                   <td class="fw-semibold"><%= p.projectName %></td>
                   <td><code class="small"><%= p.projectId %></code></td>
-                  <td><code class="small"><%= p.clientKey %></code></td>
                   <td>
                     <% if (p.isActive) { %>
                       <span class="badge bg-success">Active</span>
