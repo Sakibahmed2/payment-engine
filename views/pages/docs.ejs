@@ -67,21 +67,22 @@
       <!-- Authentication -->
       <section id="authentication" class="mb-5">
         <h2 class="fw-bold border-bottom pb-2">Authentication</h2>
-        <p>All payment API requests are authenticated using <strong>Client Key</strong> and <strong>Secret Key</strong> pair. These keys are generated when you create a project.</p>
+        <p>All payment API requests are authenticated by verifying your license with the auth engine. Use the headers below.</p>
         <div class="table-responsive">
           <table class="table table-bordered">
             <thead class="table-light">
               <tr><th>Header</th><th>Description</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>x-client-key</code></td><td>Your project's public client key (e.g., <code>ck_abc123...</code>)</td></tr>
-              <tr><td><code>x-secret-key</code></td><td>Your project's secret key (e.g., <code>sk_xyz789...</code>)</td></tr>
+              <tr><td><code>x-access-token</code></td><td>License access token (AUTH_ENGINE_ACCESS_TOKEN)</td></tr>
+              <tr><td><code>x-client-secret</code></td><td>License client secret (AUTH_ENGINE_CLIENT_SECRETE)</td></tr>
+              <tr><td><code>x-project-id</code></td><td>Optional project id when multiple projects exist</td></tr>
             </tbody>
           </table>
         </div>
         <div class="alert alert-warning">
           <i class="bi bi-exclamation-triangle me-1"></i>
-          <strong>Important:</strong> The secret key is shown <strong>only once</strong> when the project is created. Store it securely. It is hashed (SHA-256) in our database and cannot be recovered.
+          <strong>Important:</strong> Store license headers in environment variables and only send them from your backend.
         </div>
       </section>
 
@@ -141,8 +142,9 @@
       <section id="headers" class="mb-5">
         <h2 class="fw-bold border-bottom pb-2">Required Headers</h2>
         <pre class="bg-dark text-light p-3 rounded"><code>Content-Type: application/json
-x-client-key: ck_your_client_key_here
-x-secret-key: sk_your_secret_key_here</code></pre>
+      x-access-token: ak_your_access_token
+      x-client-secret: license_project_secret
+      x-project-id: proj_your_project_id (optional)</code></pre>
       </section>
 
       <!-- Example Request -->
@@ -150,8 +152,8 @@ x-secret-key: sk_your_secret_key_here</code></pre>
         <h2 class="fw-bold border-bottom pb-2">Example Request</h2>
         <pre class="bg-dark text-light p-3 rounded"><code>curl -X POST <%= process.env.SERVER_URL || 'https://your-domain.com' %>/api/v1/payment/create \
   -H "Content-Type: application/json" \
-  -H "x-client-key: ck_a1b2c3d4e5f6g7h8i9j0" \
-  -H "x-secret-key: sk_k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6" \
+  -H "x-access-token: ak_your_access_token" \
+  -H "x-client-secret: license_project_secret" \
   -d '{
     "gateway": "sslcommerz",
     "amount": 500,
@@ -239,18 +241,18 @@ https://your-app.com/payment/cancel?transactionId=txn_xxx</code></pre>
 
         <h5 class="fw-bold mt-3"><span class="badge bg-primary me-2">GET</span> List Payments</h5>
         <pre class="bg-dark text-light p-3 rounded"><code>GET /api/v1/payment/list
-Headers: x-client-key, x-secret-key</code></pre>
+      Headers: x-access-token, x-client-secret</code></pre>
 
         <h5 class="fw-bold mt-3"><span class="badge bg-primary me-2">GET</span> Get Payment Status</h5>
         <pre class="bg-dark text-light p-3 rounded"><code>GET /api/v1/payment/status/:transactionId
-Headers: x-client-key, x-secret-key</code></pre>
+      Headers: x-access-token, x-client-secret</code></pre>
       </section>
 
       <!-- Security -->
       <section id="security" class="mb-5">
         <h2 class="fw-bold border-bottom pb-2">Security Best Practices</h2>
         <ul class="list-unstyled">
-          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Never expose your <strong>Secret Key</strong> in client-side code.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Never expose your license access token or client secret in client-side code.</li>
           <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Always call the payment API from your <strong>backend server</strong>.</li>
           <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Verify payment status from your backend using <code>GET /api/v1/payment/status/:transactionId</code> before fulfilling orders.</li>
           <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Use HTTPS for all API communication.</li>
