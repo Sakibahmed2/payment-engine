@@ -294,10 +294,64 @@ const sendErrorResponse = (
 
 // Public Pages
 
-router.get("/", (req: Request, res: Response) => {
+router.get("/", async (req: Request, res: Response) => {
   const isLoggedIn = !!req.session?.admin;
+  let packages: any[] = [];
+  
+  try {
+    const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
+    const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
+    
+    if (authEngineBase && licenseProjectId) {
+      const endpoint = `${authEngineBase.replace(/\/$/, "")}/api/public/projects/${licenseProjectId}/packages`;
+      const response = await fetch(endpoint, {
+        headers: { Accept: "application/json" }
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.success && data?.data?.results) {
+        packages = data.data.results;
+      }
+    }
+  } catch (error) {
+    console.error("Failed to fetch packages:", error);
+  }
 
-  res.render("pages/landing", { title: "Payment Engine", isLoggedIn });
+  res.render("pages/landing", { title: "Payment Engine", isLoggedIn, packages });
+});
+
+router.get("/pricing/:packageId", async (req: Request, res: Response) => {
+  const packageId = req.params.packageId;
+  const isLoggedIn = !!req.session?.admin;
+  let packageData = null;
+
+  try {
+    const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
+    const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
+    
+    if (authEngineBase && licenseProjectId) {
+      const endpoint = `${authEngineBase.replace(/\/$/, "")}/api/public/projects/${licenseProjectId}/packages/${packageId}`;
+      const response = await fetch(endpoint, {
+        headers: { Accept: "application/json" }
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.success && data?.data) {
+        packageData = data.data;
+      }
+    }
+  } catch (error) {
+    console.error("Failed to fetch package:", error);
+  }
+
+  if (!packageData) {
+    return res.status(404).render("pages/error", {
+      title: "Package Not Found",
+      errorCode: 404,
+      errorMessage: "The requested package could not be found or is unavailable.",
+      admin: req.session?.admin,
+    });
+  }
+
+  res.render("pages/package", { title: `${packageData.name} - Payment Engine`, isLoggedIn, packageData });
 });
 
 router.get("/docs", (req: Request, res: Response) => {
