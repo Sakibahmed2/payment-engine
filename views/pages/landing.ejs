@@ -207,8 +207,184 @@
   </div>
 </section>
 
+<style>
+.pricing-section {
+  background-color: #fafafa;
+  border-top: 1px solid #eaeaea;
+  border-bottom: 1px solid #eaeaea;
+}
+.pricing-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  border-radius: 1rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  position: relative;
+}
+.pricing-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  border-color: #d1d5db;
+}
+.pricing-card-popular {
+  border: 2px solid #0d6efd !important;
+  box-shadow: 0 10px 15px -3px rgba(13, 110, 253, 0.15), 0 4px 6px -2px rgba(13, 110, 253, 0.05);
+}
+.pricing-card-popular:hover {
+  border-color: #0b5ed7 !important;
+  box-shadow: 0 25px 30px -5px rgba(13, 110, 253, 0.2), 0 10px 10px -5px rgba(13, 110, 253, 0.05);
+}
+.pricing-badge {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #0d6efd;
+  color: #ffffff;
+  padding: 4px 16px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.pricing-description ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pricing-description li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex;
+  align-items: flex-start;
+  font-size: 0.95rem;
+  color: #4b5563;
+}
+.pricing-description li::before {
+  content: '\F26A';
+  font-family: 'bootstrap-icons';
+  color: #10b981;
+  margin-right: 0.75rem;
+  font-size: 1.1rem;
+}
+.pricing-description li:last-child {
+  border-bottom: none;
+}
+.btn-pricing {
+  background-color: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 50px;
+  font-weight: 600;
+  padding: 0.75rem 1.2rem;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+.btn-pricing:hover {
+  background-color: #334155;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(15,23,42,0.15);
+}
+.pricing-card-popular .btn-pricing {
+  background-color: #3b82f6;
+  box-shadow: 0 2px 4px rgba(59,130,246,0.1);
+}
+.pricing-card-popular .btn-pricing:hover {
+  background-color: #2563eb;
+  box-shadow: 0 4px 12px rgba(59,130,246,0.25);
+}
+.btn-details {
+  background-color: #ffffff;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  border-radius: 50px;
+  font-weight: 600;
+  padding: 0.75rem 1.2rem;
+  transition: all 0.3s ease;
+  text-decoration: none;
+}
+.btn-details:hover {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+  transform: translateY(-2px);
+}
+.pricing-card-popular .btn-details {
+  border-color: #bfdbfe;
+  color: #3b82f6;
+  background-color: #eff6ff;
+}
+.pricing-card-popular .btn-details:hover {
+  background-color: #dbeafe;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+.pricing-icon {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background-color: #eff6ff;
+  color: #3b82f6;
+  margin-bottom: 1rem;
+}
+</style>
+
+<!-- Pricing -->
+<% if (typeof packages !== 'undefined' && packages.length > 0) { %>
+<section id="pricing" class="py-5 pricing-section">
+  <div class="container py-2">
+    <div class="text-center mb-5">
+      <h2 class="display-6 fw-bold mb-2 text-dark">Simple, transparent pricing</h2>
+      <p class="text-muted mx-auto mb-0 fs-5" style="max-width: 600px;">
+        Choose the perfect plan that fits your business needs. No hidden fees, no surprises. Upgrade anytime.
+      </p>
+    </div>
+    <div class="row justify-content-center align-items-stretch g-4">
+      <% [...packages].reverse().forEach((pkg, index) => { %>
+        <div class="col-lg-4 col-md-6">
+          <div class="card h-100 p-4 d-flex flex-column text-start pricing-card <%= index === 1 ? 'pricing-card-popular' : '' %>">
+            <% if (index === 1) { %>
+              <div class="pricing-badge">MOST POPULAR</div>
+            <% } %>
+            
+            <div>
+              <div class="pricing-icon">
+                <i class="bi <%= index === 0 ? 'bi-box' : index === 1 ? 'bi-lightning-charge' : 'bi-building' %> fs-4"></i>
+              </div>
+              <h4 class="fw-bold text-dark mb-1"><%= pkg.name %></h4>
+            </div>
+            
+            <div class="mb-4 mt-2">
+              <span class="display-6 fw-bold text-dark">$<%= pkg.price %></span>
+              <span class="text-muted fw-semibold">/<%= pkg.billingPeriod %></span>
+            </div>
+            
+            <div class="mb-4 flex-grow-1 pricing-description">
+              <%- pkg.description %>
+            </div>
+            
+            <div class="mt-auto d-flex gap-2 w-100">
+              <button class="btn btn-pricing flex-grow-1 text-center" onclick="alert('Subscription integration coming soon!')">
+                Subscribe
+              </button>
+              <a href="/pricing/<%= pkg.id %>" class="btn btn-details flex-grow-1 text-center">
+                Details
+              </a>
+            </div>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
 <!-- How it works -->
-<section id="how-it-works" class="py-5 bg-light">
+<section id="how-it-works" class="py-5">
   <div class="container">
     <h2 class="text-center fw-bold mb-2">How It Works</h2>
     <p class="text-center text-muted mb-5">
@@ -259,7 +435,7 @@
 </section>
 
 <!-- Security -->
-<section id="security" class="py-5">
+<section id="security" class="py-5 bg-light">
   <div class="container">
     <h2 class="text-center fw-bold mb-2">Security</h2>
     <p class="text-center text-muted mb-5">

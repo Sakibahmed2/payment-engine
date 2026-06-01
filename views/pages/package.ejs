@@ -1,0 +1,184 @@
+<%- include('../layouts/header') %>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <i class="bi bi-credit-card-2-front-fill fs-4 me-2"></i>
+      <span class="fw-bold">PayEngine</span>
+    </a>
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#packageNav"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="packageNav">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link" href="/#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="/#pricing">Pricing</a></li>
+        <% if(isLoggedIn) { %>
+          <li class="nav-item"><a class="nav-link" href="/dashboard">Dashboard</a></li>
+        <% } else { %>
+          <li class="nav-item"><a class="nav-link" href="/login">Login</a></li>
+        <% } %>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<style>
+.package-card {
+  border-radius: 1.5rem;
+  overflow: hidden;
+  box-shadow: 0 2rem 4rem rgba(0,0,0,0.1) !important;
+}
+.package-header {
+  background: linear-gradient(135deg, #4e54c8, #8f94fb);
+}
+.pricing-description ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pricing-description li {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+  display: flex;
+  align-items: center;
+  font-size: 1rem;
+}
+.pricing-description li::before {
+  content: '\F26A';
+  font-family: 'bootstrap-icons';
+  color: #4e54c8;
+  margin-right: 0.75rem;
+  font-size: 1.25rem;
+}
+.pricing-description li:last-child {
+  border-bottom: none;
+}
+.btn-subscribe {
+  background: linear-gradient(90deg, #4e54c8, #8f94fb);
+  border: none;
+  border-radius: 50px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  transition: all 0.3s ease;
+}
+.btn-subscribe:hover {
+  background: linear-gradient(90deg, #3f44a8, #7a7fdb);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(78, 84, 200, 0.4);
+}
+</style>
+
+<!-- Package Details -->
+<section class="py-5" style="background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); min-height: 100vh;">
+  <div class="container py-4">
+    <div class="mb-4">
+      <a href="/#pricing" class="text-decoration-none fw-bold text-muted"><i class="bi bi-arrow-left me-2"></i> Back to Pricing</a>
+    </div>
+
+    <div class="row justify-content-center">
+      <div class="col-lg-10 col-xl-9">
+        <div class="card border-0 package-card bg-white">
+          <div class="row g-0">
+            
+            <!-- Left Side: Price & Header -->
+            <div class="col-md-5 package-header text-white p-4 p-lg-5 text-center d-flex flex-column justify-content-center align-items-center border-0">
+              <% if (packageData.isTrial) { %>
+                <span class="badge bg-warning text-dark mb-3 px-3 py-2 rounded-pill text-uppercase fw-bold">Trial Package</span>
+              <% } else if (packageData.isPayAsGo) { %>
+                <span class="badge bg-info text-dark mb-3 px-3 py-2 rounded-pill text-uppercase fw-bold">Pay As You Go</span>
+              <% } %>
+              <h1 class="display-5 fw-bold mb-0"><%= packageData.name %></h1>
+              <div class="mt-4 mb-5">
+                <span class="display-3 fw-bold">$<%= packageData.price %></span>
+                <span class="fs-4 opacity-75 d-block mt-2">per <%= packageData.billingPeriod %></span>
+              </div>
+              <div class="mt-auto w-100">
+                <button class="btn btn-light btn-lg w-100 py-3 fw-bold text-primary shadow-sm rounded-pill" onclick="alert('Subscription integration coming soon!')">
+                  Subscribe Now
+                </button>
+              </div>
+            </div>
+            
+            <!-- Right Side: Details -->
+            <div class="col-md-7">
+              <div class="card-body p-4 p-lg-5">
+                <h5 class="fw-bold mb-4 text-dark border-bottom pb-2">Plan Limits</h5>
+                
+                <div class="row g-3 mb-4">
+                  <div class="col-sm-6">
+                    <div class="d-flex align-items-center bg-light rounded-3 p-3 h-100">
+                      <div class="bg-white p-2 rounded-circle text-primary shadow-sm me-3">
+                        <i class="bi bi-people-fill fs-5"></i>
+                      </div>
+                      <div>
+                        <div class="text-muted text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">Max Users</div>
+                        <div class="fw-bold text-dark"><%= packageData.maxUsers === -1 ? 'Unlimited' : packageData.maxUsers %></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-sm-6">
+                    <div class="d-flex align-items-center bg-light rounded-3 p-3 h-100">
+                      <div class="bg-white p-2 rounded-circle text-primary shadow-sm me-3">
+                        <i class="bi bi-key-fill fs-5"></i>
+                      </div>
+                      <div>
+                        <div class="text-muted text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">API Keys</div>
+                        <div class="fw-bold text-dark"><%= packageData.maxApiKeys === -1 ? 'Unlimited' : packageData.maxApiKeys %></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-sm-6">
+                    <div class="d-flex align-items-center bg-light rounded-3 p-3 h-100">
+                      <div class="bg-white p-2 rounded-circle text-primary shadow-sm me-3">
+                        <i class="bi bi-graph-up-arrow fs-5"></i>
+                      </div>
+                      <div>
+                        <div class="text-muted text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">Usage Limit</div>
+                        <div class="fw-bold text-dark"><%= packageData.usageLimit === -1 ? 'Unlimited' : packageData.usageLimit %></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-sm-6">
+                    <div class="d-flex align-items-center bg-light rounded-3 p-3 h-100">
+                      <div class="bg-white p-2 rounded-circle text-primary shadow-sm me-3">
+                        <i class="bi bi-calendar2-check-fill fs-5"></i>
+                      </div>
+                      <div>
+                        <div class="text-muted text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">Billing Cycle</div>
+                        <div class="fw-bold text-dark text-capitalize"><%= packageData.billingPeriod %></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <h5 class="fw-bold mb-4 text-dark border-bottom pb-2">Included Features</h5>
+                <div class="pricing-description text-muted">
+                  <%- packageData.description %>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="py-4 bg-dark text-white text-center">
+  <div class="container">
+    <p class="mb-0">
+      &copy; <%= new Date().getFullYear() %> Payment Engine. All rights reserved.
+    </p>
+  </div>
+</footer>
+
+<%- include('../layouts/footer') %>
