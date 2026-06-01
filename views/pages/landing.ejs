@@ -253,7 +253,7 @@
   margin: 0;
 }
 .pricing-description li {
-  padding: 0.75rem 0;
+  padding: 0.5rem 0;
   border-bottom: 1px solid #f3f4f6;
   display: flex;
   align-items: flex-start;
@@ -343,8 +343,8 @@
         Choose the perfect plan that fits your business needs. No hidden fees, no surprises. Upgrade anytime.
       </p>
     </div>
-    <div class="row justify-content-center align-items-center g-4">
-      <% packages.forEach((pkg, index) => { %>
+    <div class="row justify-content-center align-items-stretch g-4">
+      <% [...packages].reverse().forEach((pkg, index) => { %>
         <div class="col-lg-4 col-md-6">
           <div class="card h-100 p-4 d-flex flex-column text-start pricing-card <%= index === 1 ? 'pricing-card-popular' : '' %>">
             <% if (index === 1) { %>
