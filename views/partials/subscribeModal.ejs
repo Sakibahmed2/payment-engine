@@ -1,0 +1,152 @@
+<!-- Subscribe Modal -->
+<div class="modal fade" id="subscribeModal" tabindex="-1" aria-labelledby="subscribeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 1rem;">
+      <div class="modal-header border-0 pb-0 pt-4 px-4">
+        <h5 class="modal-title fw-bold fs-4" id="subscribeModalLabel">Subscribe to <span id="modalPackageName" class="text-primary"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        
+        <!-- Form Container -->
+        <form id="subscribeForm">
+          <input type="hidden" id="packageKey" name="packageKey">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="firstName" class="form-label fw-semibold text-muted small mb-1">First Name</label>
+              <input type="text" class="form-control form-control-lg bg-light border-0" id="firstName" name="firstName" placeholder="Rahim" required>
+            </div>
+            <div class="col-md-6">
+              <label for="lastName" class="form-label fw-semibold text-muted small mb-1">Last Name</label>
+              <input type="text" class="form-control form-control-lg bg-light border-0" id="lastName" name="lastName" placeholder="Hossain" required>
+            </div>
+            <div class="col-12">
+              <label for="email" class="form-label fw-semibold text-muted small mb-1">Email Address</label>
+              <input type="email" class="form-control form-control-lg bg-light border-0" id="email" name="email" placeholder="rahim@example.com" required>
+            </div>
+            <div class="col-12">
+              <label for="phone" class="form-label fw-semibold text-muted small mb-1">Phone Number</label>
+              <input type="tel" class="form-control form-control-lg bg-light border-0" id="phone" name="phone" placeholder="+8801712345678" required>
+            </div>
+            <div class="col-12">
+              <label for="password" class="form-label fw-semibold text-muted small mb-1">Password</label>
+              <input type="password" class="form-control form-control-lg bg-light border-0" id="password" name="password" placeholder="••••••••" required>
+            </div>
+            <div class="col-12 mt-4">
+              <button type="submit" id="submitSubscribeBtn" class="btn btn-primary btn-lg w-100 fw-bold" style="border-radius: 0.5rem;">
+                <span class="spinner-border spinner-border-sm d-none me-2" role="status" aria-hidden="true" id="subscribeSpinner"></span>
+                Complete Subscription
+              </button>
+            </div>
+          </div>
+          <div id="subscribeError" class="alert alert-danger mt-3 d-none"></div>
+        </form>
+
+        <!-- Success Container (Hidden initially) -->
+        <div id="payNowContainer" class="text-center py-4 d-none">
+          <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+          <h4 class="mt-3 fw-bold text-dark">Subscription Created!</h4>
+          <p class="text-muted">Your account is ready. Please proceed to payment to activate your plan.</p>
+          <a href="#" id="payNowBtn" class="btn btn-success btn-lg w-100 fw-bold rounded-pill mt-3 shadow-sm">
+            Pay Now
+          </a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const subscribeModal = document.getElementById('subscribeModal');
+    if (!subscribeModal) return;
+
+    const subscribeForm = document.getElementById('subscribeForm');
+    const payNowContainer = document.getElementById('payNowContainer');
+    const payNowBtn = document.getElementById('payNowBtn');
+    const submitSubscribeBtn = document.getElementById('submitSubscribeBtn');
+    const subscribeSpinner = document.getElementById('subscribeSpinner');
+    const subscribeError = document.getElementById('subscribeError');
+    
+    // The EJS variable passed from the route
+    const authEngineBase = "<%= typeof authEngineBase !== 'undefined' ? authEngineBase : '' %>".replace(/\/$/, '');
+    const authEngineApiKey = "<%= typeof authEngineApiKey !== 'undefined' ? authEngineApiKey : '' %>";
+    const licenseProjectId = "<%= typeof licenseProjectId !== 'undefined' ? licenseProjectId : '' %>";
+
+    subscribeModal.addEventListener('show.bs.modal', function (event) {
+      const button = event.relatedTarget;
+      if (!button) return;
+      
+      const packageKey = button.getAttribute('data-package-key');
+      const packageName = button.getAttribute('data-package-name');
+      
+      document.getElementById('packageKey').value = packageKey;
+      document.getElementById('modalPackageName').textContent = packageName;
+
+      // Reset form state if reopened
+      subscribeForm.style.display = 'block';
+      payNowContainer.classList.add('d-none');
+      subscribeError.classList.add('d-none');
+      subscribeForm.reset();
+    });
+
+    if (subscribeForm) {
+      subscribeForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        if (!authEngineBase) {
+          subscribeError.textContent = "Configuration Error: AUTH_ENGINE_BASE is missing.";
+          subscribeError.classList.remove('d-none');
+          return;
+        }
+
+        const formData = new FormData(subscribeForm);
+        const data = Object.fromEntries(formData.entries());
+        
+        // UI Loading state
+        submitSubscribeBtn.disabled = true;
+        subscribeSpinner.classList.remove('d-none');
+        subscribeError.classList.add('d-none');
+
+        try {
+          const response = await fetch(`${authEngineBase}/api/users/project/users`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': authEngineApiKey,
+              'x-project-id': licenseProjectId
+            },
+            body: JSON.stringify(data)
+          });
+          
+          const result = await response.json().catch(() => null);
+
+          if (response.ok && result && result.success) {
+            // Success! Hide form, show Pay Now button
+            subscribeForm.style.display = 'none';
+            payNowContainer.classList.remove('d-none');
+            
+            // Set the Pay Now button link to whatever checkout page exists, or just an alert for now
+            // Example link: `/checkout?userId=${result.data.id}&packageKey=${data.packageKey}`
+            payNowBtn.onclick = (e) => {
+              e.preventDefault();
+              alert('Redirecting to payment gateway for user: ' + result.data.id);
+            };
+          } else {
+            // Handle error response from server
+            subscribeError.textContent = result?.message || "Failed to create user subscription.";
+            subscribeError.classList.remove('d-none');
+          }
+        } catch (error) {
+          console.error("Subscription error:", error);
+          subscribeError.textContent = "A network error occurred. Please try again.";
+          subscribeError.classList.remove('d-none');
+        } finally {
+          submitSubscribeBtn.disabled = false;
+          subscribeSpinner.classList.add('d-none');
+        }
+      });
+    }
+  });
+</script>
