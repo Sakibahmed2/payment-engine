@@ -297,11 +297,11 @@ const sendErrorResponse = (
 router.get("/", async (req: Request, res: Response) => {
   const isLoggedIn = !!req.session?.admin;
   let packages: any[] = [];
+  const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
+  const authEngineApiKey = String(process.env.AUTH_ENGINE_API_KEY || "").trim();
+  const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
   
   try {
-    const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
-    const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
-    
     if (authEngineBase && licenseProjectId) {
       const endpoint = `${authEngineBase.replace(/\/$/, "")}/api/public/projects/${licenseProjectId}/packages`;
       const response = await fetch(endpoint, {
@@ -316,18 +316,18 @@ router.get("/", async (req: Request, res: Response) => {
     console.error("Failed to fetch packages:", error);
   }
 
-  res.render("pages/landing", { title: "Payment Engine", isLoggedIn, packages });
+  res.render("pages/landing", { title: "Payment Engine", isLoggedIn, packages, authEngineBase, authEngineApiKey, licenseProjectId });
 });
 
 router.get("/pricing/:packageId", async (req: Request, res: Response) => {
   const packageId = req.params.packageId;
   const isLoggedIn = !!req.session?.admin;
   let packageData = null;
+  const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
+  const authEngineApiKey = String(process.env.AUTH_ENGINE_API_KEY || "").trim();
+  const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
 
   try {
-    const authEngineBase = String(process.env.AUTH_ENGINE_BASE || "").trim();
-    const licenseProjectId = String(process.env.LICENSE_PROJECT_ID || "").trim();
-    
     if (authEngineBase && licenseProjectId) {
       const endpoint = `${authEngineBase.replace(/\/$/, "")}/api/public/projects/${licenseProjectId}/packages/${packageId}`;
       const response = await fetch(endpoint, {
@@ -351,7 +351,7 @@ router.get("/pricing/:packageId", async (req: Request, res: Response) => {
     });
   }
 
-  res.render("pages/package", { title: `${packageData.name} - Payment Engine`, isLoggedIn, packageData });
+  res.render("pages/package", { title: `${packageData.name} - Payment Engine`, isLoggedIn, packageData, authEngineBase, authEngineApiKey, licenseProjectId });
 });
 
 router.get("/docs", (req: Request, res: Response) => {

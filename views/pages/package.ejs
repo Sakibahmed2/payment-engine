@@ -100,7 +100,7 @@
                 <span class="fs-4 opacity-75 d-block mt-2">per <%= packageData.billingPeriod %></span>
               </div>
               <div class="mt-auto w-100">
-                <button class="btn btn-light btn-lg w-100 py-3 fw-bold text-primary shadow-sm rounded-pill" onclick="alert('Subscription integration coming soon!')">
+                <button class="btn btn-light btn-lg w-100 py-3 fw-bold text-primary shadow-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#subscribeModal" data-package-key="<%= packageData.key %>" data-package-name="<%= packageData.name %>">
                   Subscribe Now
                 </button>
               </div>
@@ -180,5 +180,7 @@
     </p>
   </div>
 </footer>
+
+<%- include('../partials/subscribeModal') %>
 
 <%- include('../layouts/footer') %>

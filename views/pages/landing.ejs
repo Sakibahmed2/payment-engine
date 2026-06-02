@@ -368,7 +368,7 @@
             </div>
             
             <div class="mt-auto d-flex gap-2 w-100">
-              <button class="btn btn-pricing flex-grow-1 text-center" onclick="alert('Subscription integration coming soon!')">
+              <button class="btn btn-pricing flex-grow-1 text-center" data-bs-toggle="modal" data-bs-target="#subscribeModal" data-package-key="<%= pkg.key %>" data-package-name="<%= pkg.name %>">
                 Subscribe
               </button>
               <a href="/pricing/<%= pkg.id %>" class="btn btn-details flex-grow-1 text-center">
@@ -522,5 +522,7 @@
     </p>
   </div>
 </footer>
+
+<%- include('../partials/subscribeModal') %>
 
 <%- include('../layouts/footer') %>
