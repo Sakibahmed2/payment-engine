@@ -888,12 +888,15 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
       } catch (e) {
         console.warn("Error preparing /api/users/me fetch", e);
       }
+      
 
       return res.render("pages/dashboard", {
         title: "Dashboard",
         admin: req.session.admin,
         dashboardMode: hasLicenseProjectAccess ? "member" : "not-member",
         dashboardMessage: message,
+        authEngineBase: String(process.env.AUTH_ENGINE_BASE || "").trim(),
+        licenseProjectId,
         stats: {
           totalProjects: 0,
           totalPayments: 0,
@@ -940,6 +943,8 @@ router.get("/dashboard", sessionAuth, async (req: Request, res: Response) => {
       admin: req.session.admin,
       dashboardMode: "full",
       dashboardMessage: null,
+      authEngineBase: String(process.env.AUTH_ENGINE_BASE || "").trim(),
+      licenseProjectId,
       stats: {
         totalProjects,
         totalPayments,
